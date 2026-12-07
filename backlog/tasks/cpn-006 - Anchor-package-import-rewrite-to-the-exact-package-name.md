@@ -1,9 +1,10 @@
 ---
 id: CPN-006
 title: Anchor package import rewrite to the exact package name
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07T19:46:00Z'
+updated_date: '2026-12-07T21:04:00Z'
 labels:
   - bug
 dependencies: []
@@ -19,9 +20,9 @@ _updateImports replaces 'package:<old>' with no trailing slash, so renaming 'app
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Only 'package:<old>/' imports are rewritten; 'package:<old>_x/' imports stay untouched
-- [ ] #2 pubspec top-level name is rewritten when written plain or quoted, and nothing else in pubspec changes
-- [ ] #3 A test covers each case
+- [x] #1 Only 'package:<old>/' imports are rewritten; 'package:<old>_x/' imports stay untouched
+- [x] #2 pubspec top-level name is rewritten when written plain or quoted, and nothing else in pubspec changes
+- [x] #3 A test covers each case
 <!-- AC:END -->
 
 ## Definition of Done
