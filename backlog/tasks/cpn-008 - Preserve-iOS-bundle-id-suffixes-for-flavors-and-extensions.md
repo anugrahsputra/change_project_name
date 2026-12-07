@@ -4,6 +4,7 @@ title: Preserve iOS bundle id suffixes for flavors and extensions
 status: To Do
 assignee: []
 created_date: '2026-12-07T19:46:00Z'
+updated_date: '2026-12-07T19:53:00Z'
 labels:
   - bug
 dependencies: []
@@ -20,9 +21,9 @@ updateIOSBundleId sets every PRODUCT_BUNDLE_IDENTIFIER in project.pbxproj to one
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Each PRODUCT_BUNDLE_IDENTIFIER that starts with the old base id keeps its suffix and gets the new base
-- [ ] #2 Identifiers that do not start with the old base id are left alone
-- [ ] #3 No write and no 'would change' line when the bundle id is unchanged
-- [ ] #4 Tests cover a flavor suffix and an extension suffix
+- [ ] #2 No write and no 'would change' line when the bundle id is unchanged
+- [ ] #3 Tests cover a flavor suffix and an extension suffix
+- [ ] #4 Values with build-setting variables ($(...)) are left alone; every base id (a value no other value extends) moves to the new id
 <!-- AC:END -->
 
 ## Definition of Done
