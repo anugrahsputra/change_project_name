@@ -5,3 +5,6 @@
 # Tool output
 .cpn_backup*
 firebase-debug.log
+
+# Agent handoffs
+.handoff/
