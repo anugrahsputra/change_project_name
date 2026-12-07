@@ -249,13 +249,13 @@ class ProjectRenamer {
 
     if (!isDryRun) {
       final content = await pubspecFile.readAsString();
-      // Only replace the first occurrence of "name: oldName"
-      // to avoid replacing dependencies that might have the same name (unlikely but possible)
-      // Ideally we should use a YAML parser/editor but string replacement is robust enough if careful.
-      // We look for "name: oldName" specifically.
-      final newContent = content.replaceFirst(
-        'name: $oldName',
-        'name: $newName',
+      final namePattern = RegExp(
+        '^name:([ \\t]*)(["\']?)${RegExp.escape(oldName)}\\2(?![A-Za-z0-9_])',
+        multiLine: true,
+      );
+      final newContent = content.replaceFirstMapped(
+        namePattern,
+        (match) => 'name:${match[1] ?? ''}${match[2] ?? ''}$newName${match[2] ?? ''}',
       );
       await pubspecFile.writeAsString(newContent);
     }
@@ -271,11 +271,11 @@ class ProjectRenamer {
     for (final file in files) {
       final content = await file.readAsString();
 
-      if (content.contains('package:$oldName')) {
+      if (content.contains('package:$oldName/')) {
         if (!isDryRun) {
           final updated = content.replaceAll(
-            'package:$oldName',
-            'package:$newName',
+            'package:$oldName/',
+            'package:$newName/',
           );
           await file.writeAsString(updated);
         }
@@ -285,8 +285,8 @@ class ProjectRenamer {
         print('✅ ${isDryRun ? 'Would update' : 'Updated'}: $relativePath');
 
         if (isVerbose) {
-          final occurrences = 'package:$oldName'.allMatches(content).length;
-          print('   → $occurrences occurrence(s) of "package:$oldName"');
+          final occurrences = 'package:$oldName/'.allMatches(content).length;
+          print('   → $occurrences occurrence(s) of "package:$oldName/"');
         }
       }
     }

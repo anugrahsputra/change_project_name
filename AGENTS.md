@@ -35,7 +35,7 @@ Three layers under `lib/src/`, re-exported by `lib/change_project_name.dart`.
 
 **Precedence.** CLI flags beat config, config beats defaults. In `bin/` that reads `argResults.wasParsed('x') ? argResults['x'] : (config?.x ?? default)`. Keep this pattern for new options. A flag left at its default must not clobber a config value.
 
-**Mutations are string and regex `replaceAll`**, not structured editors. That's deliberate, it keeps the tool robust and dependency-light. The pubspec name uses `replaceFirst('name: $oldName', ...)` so dependencies stay untouched.
+**Mutations are string and regex `replaceAll`**, not structured editors. That's deliberate, it keeps the tool robust and dependency-light. The pubspec name uses a regex anchored to a top-level `name:` line, so comments and dependencies stay untouched. Imports match `package:<name>/`, never the bare prefix.
 
 **Dry run.** `ProjectRenamer` gates every write. Helpers just do the work. New steps guard side effects behind `!isDryRun` and print a `Would ...` message otherwise.
 

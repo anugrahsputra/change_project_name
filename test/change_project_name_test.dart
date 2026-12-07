@@ -208,5 +208,65 @@ void main() {
       expect(defaultAppId('myapp'), equals('com.example.myapp'));
     });
   });
+
+  group('CPN-006', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('cpn_006_');
+    });
+
+    tearDown(() async {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('CPN-006: rewrites only exact package imports', () async {
+      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
+      await Directory('${tempDir.path}/lib').create();
+      await File('${tempDir.path}/lib/main.dart').writeAsString(
+        "import 'package:app/a.dart';\n"
+        'import "package:app/b.dart";\n'
+        "import 'package:app_utils/c.dart';\n",
+      );
+
+      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false)
+          .rename('app', 'my_app');
+
+      final main = await File('${tempDir.path}/lib/main.dart').readAsString();
+      expect(main, contains("package:my_app/a.dart"));
+      expect(main, contains('"package:my_app/b.dart"'));
+      expect(main, contains("package:app_utils/c.dart"));
+      expect(main, isNot(contains('package:my_app_utils')));
+    });
+
+    test('CPN-006: rewrites quoted pubspec name with CRLF', () async {
+      await File('${tempDir.path}/pubspec.yaml')
+          .writeAsString('name: "app"\r\nversion: 1.0.0\r\n');
+
+      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false)
+          .rename('app', 'my_app');
+
+      expect(
+        await File('${tempDir.path}/pubspec.yaml').readAsString(),
+        'name: "my_app"\r\nversion: 1.0.0\r\n',
+      );
+    });
+
+    test('CPN-006: leaves comments and dependencies alone', () async {
+      await File('${tempDir.path}/pubspec.yaml').writeAsString(
+        '# old name: app\nname: app\ndependencies:\n  app_utils: ^1.0.0\n',
+      );
+
+      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false)
+          .rename('app', 'my_app');
+
+      expect(
+        await File('${tempDir.path}/pubspec.yaml').readAsString(),
+        '# old name: app\nname: my_app\ndependencies:\n  app_utils: ^1.0.0\n',
+      );
+    });
+  });
 }
 
