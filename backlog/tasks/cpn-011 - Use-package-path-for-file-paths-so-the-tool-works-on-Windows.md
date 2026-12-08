@@ -4,6 +4,7 @@ title: 'Use package:path for file paths so the tool works on Windows'
 status: To Do
 assignee: []
 created_date: '2026-12-07T19:46:00Z'
+updated_date: '2026-12-08T18:44:00Z'
 labels:
   - bug
 dependencies: []
@@ -19,9 +20,9 @@ Paths are built with hardcoded '/' and filtered with substring checks like conta
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Path building and exclusion checks use package:path; excluded dirs match whole path segments
-- [ ] #2 lib/rebuild/foo.dart is found by findDartFiles
-- [ ] #3 flutter/dart processes start with runInShell on Windows
+- [ ] #1 lib/rebuild/foo.dart is found by findDartFiles
+- [ ] #2 flutter/dart processes start with runInShell on Windows
+- [ ] #3 Exclusion checks and file-name cuts use package:path; excluded dirs match whole path segments
 <!-- AC:END -->
 
 ## Definition of Done
