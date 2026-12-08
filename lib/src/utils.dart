@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 /// Package version. Kept in sync with pubspec.yaml (asserted by CPN-VERSION test).
 const packageVersion = '2.1.0';
 
@@ -42,6 +44,17 @@ Future<void> copyDirectory(Directory source, Directory destination) async {
   }
 }
 
+const _backupFiles = [
+  'pubspec.yaml',
+  'README.md',
+  'CHANGELOG.md',
+  '.dart_tool/package_config.json',
+  'android/app/build.gradle',
+  'android/app/build.gradle.kts',
+  'ios/Runner.xcodeproj/project.pbxproj',
+  'ios/Runner/Info.plist',
+];
+
 /// Creates a backup of the project's critical files.
 Future<String> createBackup(Directory projectDir) async {
   final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
@@ -53,72 +66,44 @@ Future<String> createBackup(Directory projectDir) async {
   }
   await backupDir.create(recursive: true);
 
-  // Backup pubspec.yaml
-  final pubspec = File('${projectDir.path}/pubspec.yaml');
-  if (await pubspec.exists()) {
-    await pubspec.copy('${backupDir.path}/pubspec.yaml');
+  final androidSrc = Directory(p.join(projectDir.path, 'android', 'app', 'src'));
+  if (await androidSrc.exists()) {
+    await copyDirectory(androidSrc, Directory(p.join(backupDir.path, 'android', 'app', 'src')));
   }
 
-  // Backup android/
-  final android = Directory('${projectDir.path}/android');
-  if (await android.exists()) {
-    await copyDirectory(android, Directory('${backupDir.path}/android'));
-  }
-
-  // Backup ios/
-  final ios = Directory('${projectDir.path}/ios');
-  if (await ios.exists()) {
-    await copyDirectory(ios, Directory('${backupDir.path}/ios'));
-  }
-
-  // Backup lib/ (only .dart files)
-  final lib = Directory('${projectDir.path}/lib');
-  if (await lib.exists()) {
-    final backupLib = Directory('${backupDir.path}/lib');
-    await backupLib.create(recursive: true);
-    final dartFiles = await findDartFiles(lib);
-    for (final file in dartFiles) {
-      final relativePath = file.path.replaceFirst(lib.path, '');
-      final backupFile = File('${backupLib.path}$relativePath');
-      await backupFile.parent.create(recursive: true);
-      await file.copy(backupFile.path);
+  final files = [
+    for (final path in _backupFiles) File(p.join(projectDir.path, path)),
+    ...await findDartFiles(projectDir),
+  ];
+  for (final file in files) {
+    if (await file.exists()) {
+      final target = File(p.join(backupDir.path, p.relative(file.path, from: projectDir.path)));
+      await target.parent.create(recursive: true);
+      await file.copy(target.path);
     }
   }
 
   return backupName;
 }
 
-/// Restores a project from a backup dir created by [createBackup].
-/// android/ and ios/ were full copies, so their live trees are replaced
-/// wholesale; lib/ backups hold .dart files only (rename never adds/removes
-/// them), so each is copied back over its original.
 Future<void> restoreBackup(Directory projectDir, String backupName) async {
   final backupDir = Directory('${projectDir.path}/$backupName');
   if (!backupDir.existsSync()) return;
 
-  final pubspec = File('${backupDir.path}/pubspec.yaml');
-  if (pubspec.existsSync()) {
-    await pubspec.copy('${projectDir.path}/pubspec.yaml');
+  // Replaced wholesale, because the rename moves package folders inside it.
+  final srcBackup = Directory(p.join(backupDir.path, 'android', 'app', 'src'));
+  if (srcBackup.existsSync()) {
+    final live = Directory(p.join(projectDir.path, 'android', 'app', 'src'));
+    if (live.existsSync()) await live.delete(recursive: true);
+    await copyDirectory(srcBackup, live);
   }
 
-  for (final name in ['android', 'ios']) {
-    final src = Directory('${backupDir.path}/$name');
-    if (src.existsSync()) {
-      final dst = Directory('${projectDir.path}/$name');
-      if (dst.existsSync()) await dst.delete(recursive: true);
-      await copyDirectory(src, dst);
-    }
-  }
-
-  final libBackup = Directory('${backupDir.path}/lib');
-  if (libBackup.existsSync()) {
-    // Can't use findDartFiles here — it excludes .cpn_backup paths by design.
-    await for (final e in libBackup.list(recursive: true, followLinks: false)) {
-      if (e is File && e.path.endsWith('.dart')) {
-        final rel = e.path.replaceFirst(libBackup.path, '');
-        await File('${projectDir.path}/lib$rel')
-            .writeAsString(await e.readAsString());
-      }
+  // Can't use findDartFiles here, it excludes .cpn_backup paths by design.
+  await for (final entity in backupDir.list(recursive: true, followLinks: false)) {
+    if (entity is File && !p.isWithin(srcBackup.path, entity.path)) {
+      final target = File(p.join(projectDir.path, p.relative(entity.path, from: backupDir.path)));
+      await target.parent.create(recursive: true);
+      await entity.copy(target.path);
     }
   }
 }

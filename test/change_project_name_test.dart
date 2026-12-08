@@ -195,6 +195,54 @@ void main() {
         contains('package:old_name'),
       );
     });
+
+    test('CPN-010: restore reverts every file the rename touched', () async {
+      await Directory('${tempDir.path}/test').create();
+      final widgetTest = File('${tempDir.path}/test/widget_test.dart');
+      await widgetTest.writeAsString("import 'package:old_name/main.dart';\n");
+      final readme = File('${tempDir.path}/README.md');
+      await readme.writeAsString('OldTag\n');
+      final ktDir = Directory('${tempDir.path}/android/app/src/main/kotlin/com/example/oldname')
+        ..createSync(recursive: true);
+      await File('${ktDir.path}/MainActivity.kt').writeAsString('package com.example.oldname\n');
+      await File('${tempDir.path}/android/app/build.gradle')
+          .writeAsString('applicationId "com.example.oldname"\n');
+
+      final before = {
+        for (final f in [widgetTest, readme, File('${ktDir.path}/MainActivity.kt')])
+          f.path: await f.readAsString(),
+      };
+
+      final backupName = await createBackup(tempDir);
+      await ProjectRenamer(
+        projectDir: tempDir,
+        shouldBackup: false,
+        shouldRefresh: false,
+        customReplacements: {'OldTag': 'NewTag'},
+      ).rename('old_name', 'new_name');
+      await restoreBackup(tempDir, backupName);
+
+      for (final entry in before.entries) {
+        expect(await File(entry.key).readAsString(), entry.value, reason: entry.key);
+      }
+      expect(
+        Directory('${tempDir.path}/android/app/src/main/kotlin/com/example/newname').existsSync(),
+        isFalse,
+      );
+    });
+
+    test('CPN-010: backup skips Pods and Gradle caches', () async {
+      await Directory('${tempDir.path}/ios/Pods').create(recursive: true);
+      await File('${tempDir.path}/ios/Pods/big.txt').writeAsString('x');
+      await Directory('${tempDir.path}/android/.gradle').create(recursive: true);
+      await File('${tempDir.path}/android/.gradle/cache.bin').writeAsString('x');
+
+      final backupName = await createBackup(tempDir);
+
+      expect(Directory('${tempDir.path}/$backupName/ios/Pods').existsSync(), isFalse);
+      expect(Directory('${tempDir.path}/$backupName/android/.gradle').existsSync(), isFalse);
+      expect(File('${tempDir.path}/$backupName/pubspec.yaml').existsSync(), isTrue);
+    });
   });
 
   group('meta', () {
