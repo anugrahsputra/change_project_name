@@ -1,10 +1,10 @@
 ---
 id: CPN-011
 title: 'Use package:path for file paths so the tool works on Windows'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07T19:46:00Z'
-updated_date: '2026-12-08T18:44:00Z'
+updated_date: '2026-12-08T20:18:00Z'
 labels:
   - bug
 dependencies: []
@@ -20,14 +20,20 @@ Paths are built with hardcoded '/' and filtered with substring checks like conta
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 lib/rebuild/foo.dart is found by findDartFiles
-- [ ] #2 flutter/dart processes start with runInShell on Windows
-- [ ] #3 Exclusion checks and file-name cuts use package:path; excluded dirs match whole path segments
+- [x] #1 lib/rebuild/foo.dart is found by findDartFiles
+- [x] #2 flutter/dart processes start with runInShell on Windows
+- [x] #3 Exclusion checks and file-name cuts use package:path; excluded dirs match whole path segments
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 dart analyze lib bin test reports No issues found
-- [ ] #2 dart test passes
-- [ ] #3 Checked with --dry-run where the rename pipeline changed
+- [x] #1 dart analyze lib bin test reports No issues found
+- [x] #2 dart test passes
+- [x] #3 Checked with --dry-run where the rename pipeline changed
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Segment-based exclusion in findDartFiles, p.basename for file names, runInShell on Windows. Not run on Windows.
+<!-- SECTION:FINAL_SUMMARY:END -->
