@@ -162,13 +162,26 @@ Future<bool> isGitRepository(Directory dir) async {
   }
 }
 
+Future<bool> isWorkingTreeClean(Directory dir) async {
+  try {
+    final result = await Process.run(
+      'git',
+      ['status', '--porcelain', '--untracked-files=normal', '--', ':/', ':(exclude).cpn_backup_*'],
+      workingDirectory: dir.path,
+    );
+    return result.exitCode == 0 && result.stdout.toString().trim().isEmpty;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Creates a git commit with the given message.
 Future<bool> createGitCommit(Directory dir, String message) async {
   try {
     // 1. Stage all changes
     final addResult = await Process.run(
       'git',
-      ['add', '.'],
+      ['add', '-A', '--', '.', ':(exclude).cpn_backup_*'],
       workingDirectory: dir.path,
     );
     if (addResult.exitCode != 0) return false;

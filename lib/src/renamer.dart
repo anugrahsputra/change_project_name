@@ -39,6 +39,11 @@ class ProjectRenamer {
       '\n🔄 ${isDryRun ? 'Planning' : 'Starting'} project rename from "$oldName" to "$newName"...\n',
     );
 
+    // Checked before any write, so our own changes don't count as dirty.
+    final wasClean = !isDryRun && shouldCommit
+        ? await isWorkingTreeClean(projectDir)
+        : true;
+
     String? backupName;
     try {
       // 0. Create backup
@@ -75,7 +80,7 @@ class ProjectRenamer {
 
       // 6. Git commit if requested
       if (!isDryRun && shouldCommit) {
-        await _handleGitCommit(oldName, newName);
+        await _handleGitCommit(oldName, newName, wasClean: wasClean);
       }
 
       // Summary
@@ -144,11 +149,19 @@ class ProjectRenamer {
     );
   }
 
-  Future<void> _handleGitCommit(String oldName, String newName) async {
+  Future<void> _handleGitCommit(
+    String oldName,
+    String newName, {
+    required bool wasClean,
+  }) async {
     print('\n🔄 Creating git commit...');
     final isRepo = await isGitRepository(projectDir);
     if (!isRepo) {
       print('⚠️  Not a git repository, skipping commit.');
+      return;
+    }
+    if (!wasClean) {
+      print('⚠️  Skipping git commit: there were uncommitted changes before the rename.');
       return;
     }
 

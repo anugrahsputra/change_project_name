@@ -299,5 +299,75 @@ void main() {
       expect(lines.where((l) => l.contains('Bundle ID')), isEmpty);
     });
   });
+
+  group('CPN-009', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('cpn_009_');
+    });
+
+    tearDown(() async {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    Future<void> initRepo() async {
+      for (final args in [
+        ['init'],
+        ['config', 'user.email', 'test@example.com'],
+        ['config', 'user.name', 'Tester'],
+      ]) {
+        await Process.run('git', args, workingDirectory: tempDir.path);
+      }
+    }
+
+    Future<int> commitCount() async {
+      final r = await Process.run('git', ['rev-list', '--count', 'HEAD'], workingDirectory: tempDir.path);
+      return r.exitCode == 0 ? int.parse(r.stdout.toString().trim()) : 0;
+    }
+
+    test('CPN-009: skips commit when the tree was dirty', () async {
+      await initRepo();
+      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
+      await Process.run('git', ['add', '.'], workingDirectory: tempDir.path);
+      await Process.run('git', ['commit', '-m', 'init'], workingDirectory: tempDir.path);
+      await File('${tempDir.path}/notes.txt').writeAsString('wip');
+
+      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false, shouldCommit: true)
+          .rename('app', 'my_app');
+
+      expect(await commitCount(), 1);
+    });
+
+    test('CPN-009: an old backup does not block the commit', () async {
+      await initRepo();
+      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
+      await Process.run('git', ['add', '.'], workingDirectory: tempDir.path);
+      await Process.run('git', ['commit', '-m', 'init'], workingDirectory: tempDir.path);
+      final backup = Directory('${tempDir.path}/.cpn_backup_2026-01-01T00-00-00')..createSync();
+      await File('${backup.path}/pubspec.yaml').writeAsString('name: app\n');
+
+      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false, shouldCommit: true)
+          .rename('app', 'my_app');
+
+      expect(await commitCount(), 2);
+    });
+
+    test('CPN-009: commits when the tree was clean', () async {
+      await initRepo();
+      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
+      await Process.run('git', ['add', '.'], workingDirectory: tempDir.path);
+      await Process.run('git', ['commit', '-m', 'init'], workingDirectory: tempDir.path);
+
+      await ProjectRenamer(projectDir: tempDir, shouldBackup: true, shouldRefresh: false, shouldCommit: true)
+          .rename('app', 'my_app');
+
+      expect(await commitCount(), 2);
+      final tracked = await Process.run('git', ['ls-files'], workingDirectory: tempDir.path);
+      expect(tracked.stdout.toString(), isNot(contains('.cpn_backup_')));
+    });
+  });
 }
 

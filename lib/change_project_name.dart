@@ -7,6 +7,7 @@ export 'src/utils.dart'
         isValidPackageName,
         normalizeName,
         isGitRepository,
+        isWorkingTreeClean,
         createGitCommit,
         findDartFiles,
         createBackup,

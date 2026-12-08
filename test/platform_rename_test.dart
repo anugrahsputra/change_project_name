@@ -283,6 +283,14 @@ PRODUCT_BUNDLE_IDENTIFIER = "\$(PRODUCT_BUNDLE_IDENTIFIER).ext";
   });
 
   group('Git integration', () {
+    Future<void> initRepo() async {
+      await Process.run('git', ['init'], workingDirectory: tempDir.path);
+
+      // Configure git user for CI environments
+      await Process.run('git', ['config', 'user.email', 'test@example.com'], workingDirectory: tempDir.path);
+      await Process.run('git', ['config', 'user.name', 'Tester'], workingDirectory: tempDir.path);
+    }
+
     test('isGitRepository identifies repo', () async {
       // 1. Not a repo
       expect(await isGitRepository(tempDir), isFalse);
@@ -293,12 +301,7 @@ PRODUCT_BUNDLE_IDENTIFIER = "\$(PRODUCT_BUNDLE_IDENTIFIER).ext";
     });
 
     test('createGitCommit', () async {
-      // Initialize real git repo for this test
-      await Process.run('git', ['init'], workingDirectory: tempDir.path);
-      
-      // Configure git user for CI environments
-      await Process.run('git', ['config', 'user.email', 'test@example.com'], workingDirectory: tempDir.path);
-      await Process.run('git', ['config', 'user.name', 'Tester'], workingDirectory: tempDir.path);
+      await initRepo();
 
       final testFile = File(p.join(tempDir.path, 'test.txt'));
       await testFile.writeAsString('hello');
@@ -308,6 +311,19 @@ PRODUCT_BUNDLE_IDENTIFIER = "\$(PRODUCT_BUNDLE_IDENTIFIER).ext";
 
       final logResult = await Process.run('git', ['log', '-1', '--pretty=%s'], workingDirectory: tempDir.path);
       expect(logResult.stdout.toString().trim(), equals('test commit'));
+    });
+
+    test('CPN-009: createGitCommit leaves backups unstaged', () async {
+      await initRepo();
+      await File(p.join(tempDir.path, 'a.txt')).writeAsString('a');
+      final backup = Directory(p.join(tempDir.path, '.cpn_backup_2026-01-01T00-00-00'))
+        ..createSync();
+      await File(p.join(backup.path, 'pubspec.yaml')).writeAsString('name: x\n');
+
+      expect(await createGitCommit(tempDir, 'rename'), isTrue);
+
+      final tracked = await Process.run('git', ['ls-files'], workingDirectory: tempDir.path);
+      expect(tracked.stdout.toString().trim(), 'a.txt');
     });
   });
 }
