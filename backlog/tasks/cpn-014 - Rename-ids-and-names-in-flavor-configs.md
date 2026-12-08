@@ -1,10 +1,10 @@
 ---
 id: CPN-014
 title: Rename ids and names in flavor configs
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07T19:53:00Z'
-updated_date: '2026-12-08T18:44:00Z'
+updated_date: '2026-12-08T20:37:00Z'
 labels:
   - bug
 dependencies:
@@ -21,15 +21,21 @@ Flavored projects (flutter_flavorizr, as in use_me) keep per-flavor applicationI
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every *.gradle and *.gradle.kts file directly under android/app gets the whole-id package rename
-- [ ] #2 BUNDLE_NAME and BUNDLE_DISPLAY_NAME in ios/Flutter/*.xcconfig keep their flavor suffix and take the new app name as prefix
-- [ ] #3 Tests cover a flavorizr.gradle.kts and a flavor xcconfig
-- [ ] #4 Manifest @string labels and Info.plist $(...) values stay; Android app_name resValues in those Gradle files get the same flavor rename
+- [x] #1 Every *.gradle and *.gradle.kts file directly under android/app gets the whole-id package rename
+- [x] #2 BUNDLE_NAME and BUNDLE_DISPLAY_NAME in ios/Flutter/*.xcconfig keep their flavor suffix and take the new app name as prefix
+- [x] #3 Tests cover a flavorizr.gradle.kts and a flavor xcconfig
+- [x] #4 Manifest @string labels and Info.plist $(...) values stay; Android app_name resValues in those Gradle files get the same flavor rename
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 dart analyze lib bin test reports No issues found
-- [ ] #2 dart test passes
-- [ ] #3 Checked with --dry-run where the rename pipeline changed
+- [x] #1 dart analyze lib bin test reports No issues found
+- [x] #2 dart test passes
+- [x] #3 Checked with --dry-run where the rename pipeline changed
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Gradle files under android/app, renameFlavorNames for resValues and xcconfigs, references kept, warning for @string labels, backup covers flavor files. Checked on a use_me copy.
+<!-- SECTION:FINAL_SUMMARY:END -->
