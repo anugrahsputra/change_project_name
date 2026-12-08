@@ -1,9 +1,10 @@
 ---
 id: CPN-009
 title: Stop --commit from committing backups and unrelated work
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-07T19:46:00Z'
+updated_date: '2026-12-08T17:11:00Z'
 labels:
   - bug
 dependencies: []
@@ -19,14 +20,20 @@ createGitCommit runs 'git add .', which stages the .cpn_backup_* folder and any 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The .cpn_backup_* folder is never staged
-- [ ] #2 If the working tree was dirty before the rename, the commit is skipped with a warning that says why
-- [ ] #3 Tests cover both cases in a temp git repo
+- [x] #1 The .cpn_backup_* folder is never staged
+- [x] #2 If the working tree was dirty before the rename, the commit is skipped with a warning that says why
+- [x] #3 Tests cover both cases in a temp git repo
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 dart analyze lib bin test reports No issues found
-- [ ] #2 dart test passes
-- [ ] #3 Checked with --dry-run where the rename pipeline changed
+- [x] #1 dart analyze lib bin test reports No issues found
+- [x] #2 dart test passes
+- [x] #3 Checked with --dry-run where the rename pipeline changed
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+git add excludes backups; isWorkingTreeClean gates the commit, ignoring old backups and honoring untracked files.
+<!-- SECTION:FINAL_SUMMARY:END -->
