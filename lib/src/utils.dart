@@ -10,8 +10,6 @@ const packageVersion = '2.1.0';
 /// Underscores are stripped — iOS bundle identifiers may not contain them.
 String defaultAppId(String name) => 'com.example.${name.replaceAll('_', '')}';
 
-/// Recursively finds all Dart files in the given [dir], excluding those in
-/// 'build/' and '.dart_tool/' directories.
 Future<List<File>> findDartFiles(Directory dir) async {
   final files = <File>[];
   if (!await dir.exists()) return files;
@@ -19,9 +17,10 @@ Future<List<File>> findDartFiles(Directory dir) async {
   await for (final entity in dir.list(recursive: true, followLinks: false)) {
     if (entity is File &&
         entity.path.endsWith('.dart') &&
-        !entity.path.contains('build/') &&
-        !entity.path.contains('.dart_tool/') &&
-        !entity.path.contains('.cpn_backup')) {
+        !p.split(p.relative(entity.path, from: dir.path)).any((segment) =>
+            segment == 'build' ||
+            segment == '.dart_tool' ||
+            segment.startsWith('.cpn_backup'))) {
       files.add(entity);
     }
   }
@@ -34,11 +33,11 @@ Future<void> copyDirectory(Directory source, Directory destination) async {
   await for (final entity in source.list(recursive: false)) {
     if (entity is Directory) {
       final newDirectory =
-          Directory('${destination.path}/${entity.path.split(Platform.pathSeparator).last}');
+          Directory(p.join(destination.path, p.basename(entity.path)));
       await copyDirectory(entity, newDirectory);
     } else if (entity is File) {
       await entity.copy(
-        '${destination.path}/${entity.path.split(Platform.pathSeparator).last}',
+        p.join(destination.path, p.basename(entity.path)),
       );
     }
   }
@@ -236,7 +235,7 @@ Future<int> runCommand(List<String> args) async {
   print('Running command: flutter ${args.join(' ')}');
 
   try {
-    final process = await Process.start('flutter', args);
+    final process = await Process.start('flutter', args, runInShell: Platform.isWindows);
     process.stdout.transform(utf8.decoder).listen(stdout.write);
     process.stderr.transform(utf8.decoder).listen(stderr.write);
     final exitCode = await process.exitCode;
@@ -306,7 +305,7 @@ Future<void> updateAndroidPackageName(
       final content = await file.readAsString();
       final updated = _replacePackageId(content, oldPackageName, newPackageName);
       await file.writeAsString(updated);
-      print('✅ Updated: android/app/${file.path.split('/').last}');
+      print('✅ Updated: android/app/${p.basename(file.path)}');
     }
   }
 
@@ -324,7 +323,7 @@ Future<void> updateAndroidPackageName(
       if (content.contains(oldPackageName)) {
         final updated = _replacePackageId(content, oldPackageName, newPackageName);
         await file.writeAsString(updated);
-        print('✅ Updated: android/app/src/.../${file.path.split('/').last}');
+        print('✅ Updated: android/app/src/.../${p.basename(file.path)}');
       }
     }
   }
@@ -384,7 +383,7 @@ Future<void> _processSourceDirectory(
     } else {
       final moves = {
         for (final entity in tempDir.listSync())
-          entity: '${newPackageDir.path}/${entity.path.split(Platform.pathSeparator).last}',
+          entity: '${newPackageDir.path}/${p.basename(entity.path)}',
       };
       for (final target in moves.values) {
         if (FileSystemEntity.typeSync(target) != FileSystemEntityType.notFound) {

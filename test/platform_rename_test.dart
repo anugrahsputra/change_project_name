@@ -14,6 +14,47 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
+  group('CPN-011', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('cpn_011_');
+    });
+
+    tearDown(() async {
+      await tempDir.delete(recursive: true);
+    });
+
+    Future<void> touch(String root, String rel) async {
+      final f = File(p.join(root, rel));
+      await f.parent.create(recursive: true);
+      await f.writeAsString('');
+    }
+
+    test('CPN-011: findDartFiles skips excluded folders by whole name', () async {
+      for (final rel in [
+        'lib/rebuild/a.dart',
+        'lib/b.dart',
+        'build/c.dart',
+        '.dart_tool/d.dart',
+        '.cpn_backup_x/lib/e.dart',
+        'example/build/f.dart',
+      ]) {
+        await touch(tempDir.path, rel);
+      }
+      final found = (await findDartFiles(tempDir))
+          .map((f) => p.relative(f.path, from: tempDir.path))
+          .toSet();
+      expect(found, {p.join('lib', 'rebuild', 'a.dart'), p.join('lib', 'b.dart')});
+    });
+
+    test('CPN-011: findDartFiles works for a project inside a build folder', () async {
+      final root = p.join(tempDir.path, 'build', 'app');
+      await touch(root, 'lib/main.dart');
+      expect(await findDartFiles(Directory(root)), hasLength(1));
+    });
+  });
+
   group('Android renaming', () {
     String kotlinPath(String pkg) =>
         p.join(tempDir.path, 'android/app/src/main/kotlin', p.joinAll(pkg.split('.')));
