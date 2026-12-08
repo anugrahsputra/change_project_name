@@ -15,6 +15,110 @@ void main() {
   });
 
   group('Android renaming', () {
+    String kotlinPath(String pkg) =>
+        p.join(tempDir.path, 'android/app/src/main/kotlin', p.joinAll(pkg.split('.')));
+
+    test('CPN-007: leaves ids that only share a prefix', () async {
+      final src = Directory(p.join(tempDir.path, 'android/app/src/main/kotlin/com/old/app'))
+        ..createSync(recursive: true);
+      await File(p.join(src.path, 'MainActivity.kt'))
+          .writeAsString('package com.old.app\n\nimport com.old.app2.Helper\n');
+      final gradle = File(p.join(tempDir.path, 'android/app/build.gradle'));
+      await gradle.writeAsString('applicationId "com.old.app"\n// com.old.app2\n');
+      final manifest = File(p.join(tempDir.path, 'android/app/src/main/AndroidManifest.xml'));
+      await manifest.writeAsString('<activity android:name="com.old.app.MainActivity"/>\n');
+
+      await updateAndroidPackageName(tempDir, 'com.old.app', 'com.new.app');
+
+      expect(await gradle.readAsString(), 'applicationId "com.new.app"\n// com.old.app2\n');
+      expect(await manifest.readAsString(), contains('com.new.app.MainActivity'));
+      final kt = await File(p.join(tempDir.path,
+              'android/app/src/main/kotlin/com/new/app/MainActivity.kt'))
+          .readAsString();
+      expect(kt, 'package com.new.app\n\nimport com.old.app2.Helper\n');
+    });
+
+    test('CPN-007: moves sources into a child package', () async {
+      Directory(kotlinPath('com.old.app')).createSync(recursive: true);
+      await File(p.join(kotlinPath('com.old.app'), 'MainActivity.kt'))
+          .writeAsString('package com.old.app\n');
+
+      await updateAndroidPackageName(tempDir, 'com.old.app', 'com.old.app.dev');
+
+      final moved = File(p.join(kotlinPath('com.old.app.dev'), 'MainActivity.kt'));
+      expect(await moved.readAsString(), 'package com.old.app.dev\n');
+      expect(File(p.join(kotlinPath('com.old.app'), 'MainActivity.kt')).existsSync(), isFalse);
+      expect(Directory(p.join(tempDir.path, 'android/app/src/main/kotlin/.cpn_pkg_move')).existsSync(), isFalse);
+    });
+
+    test('CPN-007: moves sources into a parent package', () async {
+      Directory(kotlinPath('com.old.app.dev')).createSync(recursive: true);
+      await File(p.join(kotlinPath('com.old.app.dev'), 'MainActivity.kt'))
+          .writeAsString('package com.old.app.dev\n');
+
+      await updateAndroidPackageName(tempDir, 'com.old.app.dev', 'com.old.app');
+
+      final moved = File(p.join(kotlinPath('com.old.app'), 'MainActivity.kt'));
+      expect(await moved.readAsString(), 'package com.old.app\n');
+      expect(Directory(kotlinPath('com.old.app.dev')).existsSync(), isFalse);
+      expect(Directory(p.join(tempDir.path, 'android/app/src/main/kotlin/.cpn_pkg_move')).existsSync(), isFalse);
+    });
+
+    test('CPN-007: merges into a parent package that has other sources', () async {
+      Directory(kotlinPath('com.old.app.dev')).createSync(recursive: true);
+      final other = File(p.join(kotlinPath('com.old.app'), 'Other.kt'));
+      await other.writeAsString('package com.old.app\n');
+      await File(p.join(kotlinPath('com.old.app.dev'), 'MainActivity.kt'))
+          .writeAsString('package com.old.app.dev\n');
+
+      await updateAndroidPackageName(tempDir, 'com.old.app.dev', 'com.old.app');
+
+      final moved = File(p.join(kotlinPath('com.old.app'), 'MainActivity.kt'));
+      expect(await moved.readAsString(), 'package com.old.app\n');
+      expect(await other.readAsString(), 'package com.old.app\n');
+      expect(Directory(p.join(tempDir.path, 'android/app/src/main/kotlin/.cpn_pkg_move')).existsSync(), isFalse);
+    });
+
+    test('CPN-007: refuses to overwrite a clashing source', () async {
+      Directory(kotlinPath('com.old.app.dev')).createSync(recursive: true);
+      final parent = File(p.join(kotlinPath('com.old.app'), 'MainActivity.kt'));
+      await parent.writeAsString('parent');
+      final dev = File(p.join(kotlinPath('com.old.app.dev'), 'MainActivity.kt'));
+      await dev.writeAsString('package com.old.app.dev\n');
+
+      await expectLater(
+        updateAndroidPackageName(tempDir, 'com.old.app.dev', 'com.old.app'),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(await parent.readAsString(), 'parent');
+      expect(dev.existsSync(), isTrue);
+      expect(Directory(p.join(tempDir.path, 'android/app/src/main/kotlin/.cpn_pkg_move')).existsSync(), isFalse);
+    });
+
+    test('CPN-007: same id leaves sources in place', () async {
+      Directory(kotlinPath('com.old.app')).createSync(recursive: true);
+      final source = File(p.join(kotlinPath('com.old.app'), 'MainActivity.kt'));
+      await source.writeAsString('package com.old.app\n');
+
+      await updateAndroidPackageName(tempDir, 'com.old.app', 'com.old.app');
+
+      expect(await source.readAsString(), 'package com.old.app\n');
+      expect(Directory(p.join(tempDir.path, 'android/app/src/main/kotlin/.cpn_pkg_move')).existsSync(), isFalse);
+    });
+
+    test('CPN-007: parent rename ignores the path down to the old folder', () async {
+      final sub = Directory(p.join(kotlinPath('com.old.app.a.b'), 'a'))..createSync(recursive: true);
+      await File(p.join(sub.path, 'X.kt')).writeAsString('class X\n');
+
+      await updateAndroidPackageName(tempDir, 'com.old.app.a.b', 'com.old.app');
+
+      final moved = File(p.join(kotlinPath('com.old.app'), 'a', 'X.kt'));
+      expect(await moved.readAsString(), 'class X\n');
+      expect(Directory(kotlinPath('com.old.app.a.b')).existsSync(), isFalse);
+      expect(Directory(p.join(tempDir.path, 'android/app/src/main/kotlin/.cpn_pkg_move')).existsSync(), isFalse);
+    });
+
     test('getOldPackageName from build.gradle', () async {
       final appDir = Directory(p.join(tempDir.path, 'android/app'))..createSync(recursive: true);
       final gradleFile = File(p.join(appDir.path, 'build.gradle'));

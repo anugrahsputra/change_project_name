@@ -284,6 +284,13 @@ Future<String?> getOldPackageName(Directory projectDir) async {
   return null;
 }
 
+String _replacePackageId(String content, String oldId, String newId) {
+  // A trailing `.` is allowed so `com.old.app.MainActivity` still matches,
+  // while `com.old.app2` does not.
+  final pattern = RegExp('(?<![A-Za-z0-9_.])${RegExp.escape(oldId)}(?![A-Za-z0-9_])');
+  return content.replaceAll(pattern, newId);
+}
+
 /// Updates the Android package name in all relevant files and renames the directory structure.
 Future<void> updateAndroidPackageName(
   Directory projectDir,
@@ -299,7 +306,7 @@ Future<void> updateAndroidPackageName(
   for (final file in gradleFiles) {
     if (file.existsSync()) {
       final content = await file.readAsString();
-      final updated = content.replaceAll(oldPackageName, newPackageName);
+      final updated = _replacePackageId(content, oldPackageName, newPackageName);
       await file.writeAsString(updated);
       print('✅ Updated: android/app/${file.path.split('/').last}');
     }
@@ -317,7 +324,7 @@ Future<void> updateAndroidPackageName(
       final content = await file.readAsString();
       // Only replace if it contains the package name (sometimes it's in the manifest tag)
       if (content.contains(oldPackageName)) {
-        final updated = content.replaceAll(oldPackageName, newPackageName);
+        final updated = _replacePackageId(content, oldPackageName, newPackageName);
         await file.writeAsString(updated);
         print('✅ Updated: android/app/src/.../${file.path.split('/').last}');
       }
@@ -357,29 +364,40 @@ Future<void> _processSourceDirectory(
     if (file.path.endsWith('.kt') || file.path.endsWith('.java')) {
       final content = await file.readAsString();
       if (content.contains(oldPackageName)) {
-        final updated = content.replaceAll(oldPackageName, newPackageName);
+        final updated = _replacePackageId(content, oldPackageName, newPackageName);
         await file.writeAsString(updated);
       }
     }
   }
 
-  // Now rename the directory structure
+  // Now rename the directory structure. Going through a temp folder keeps a
+  // target that sits inside or above the old path from colliding with it.
   final oldPackageDir = Directory('${sourceDir.path}/$oldPath');
   if (oldPackageDir.existsSync()) {
     final newPackageDir = Directory('${sourceDir.path}/$newPath');
+    final tempDir = Directory('${sourceDir.path}/.cpn_pkg_move');
+
+    oldPackageDir.renameSync(tempDir.path);
+    _deleteEmptyDirectories(oldPackageDir.parent);
+    newPackageDir.parent.createSync(recursive: true);
+
     if (!newPackageDir.existsSync()) {
-      newPackageDir.createSync(recursive: true);
+      tempDir.renameSync(newPackageDir.path);
+    } else {
+      final moves = {
+        for (final entity in tempDir.listSync())
+          entity: '${newPackageDir.path}/${entity.path.split(Platform.pathSeparator).last}',
+      };
+      for (final target in moves.values) {
+        if (FileSystemEntity.typeSync(target) != FileSystemEntityType.notFound) {
+          oldPackageDir.parent.createSync(recursive: true);
+          tempDir.renameSync(oldPackageDir.path);
+          throw FileSystemException('Refusing to overwrite', target);
+        }
+      }
+      moves.forEach((entity, target) => entity.renameSync(target));
+      tempDir.deleteSync();
     }
-
-    // Move all files and subdirectories
-    for (final entity in oldPackageDir.listSync()) {
-      final newEntityPath =
-          entity.path.replaceFirst(oldPackageDir.path, newPackageDir.path);
-      entity.renameSync(newEntityPath);
-    }
-
-    // Clean up old empty directories
-    _deleteEmptyDirectories(oldPackageDir);
   }
 }
 
