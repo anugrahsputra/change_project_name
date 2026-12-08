@@ -93,7 +93,9 @@ class ProjectRenamer {
       }
     } catch (e) {
       if (backupName != null) {
-        print('\n⚠️  Error during rename — restoring from backup $backupName...');
+        print(
+          '\n⚠️  Error during rename — restoring from backup $backupName...',
+        );
         try {
           await restoreBackup(projectDir, backupName);
           print('✅ Restored project from backup.');
@@ -141,7 +143,9 @@ class ProjectRenamer {
         }
         changedFiles++;
         final relativePath = file.path.replaceFirst(projectDir.path, '.');
-        print('✅ ${isDryRun ? 'Would update' : 'Updated'}: $relativePath (custom replace)');
+        print(
+          '✅ ${isDryRun ? 'Would update' : 'Updated'}: $relativePath (custom replace)',
+        );
       }
     }
     print(
@@ -161,7 +165,9 @@ class ProjectRenamer {
       return;
     }
     if (!wasClean) {
-      print('⚠️  Skipping git commit: there were uncommitted changes before the rename.');
+      print(
+        '⚠️  Skipping git commit: there were uncommitted changes before the rename.',
+      );
       return;
     }
 
@@ -184,7 +190,9 @@ class ProjectRenamer {
     String? newPackageName,
     String? newAppName,
   ) async {
-    print('\n🔄 ${isDryRun ? 'Analyzing' : 'Updating'} Android configuration...');
+    print(
+      '\n🔄 ${isDryRun ? 'Analyzing' : 'Updating'} Android configuration...',
+    );
 
     final androidDir = Directory('${projectDir.path}/android');
     if (!androidDir.existsSync()) {
@@ -212,9 +220,7 @@ class ProjectRenamer {
     }
 
     if (newAppName != null) {
-      print(
-        '   App name: $newAppName${isDryRun ? ' (would change)' : ''}',
-      );
+      print('   App name: $newAppName${isDryRun ? ' (would change)' : ''}');
       if (!isDryRun) {
         await updateAndroidAppName(projectDir, newAppName);
       }
@@ -236,8 +242,9 @@ class ProjectRenamer {
     }
 
     final targetBundleId = newPackageName ?? defaultAppId(newName);
-    final pbxprojFile =
-        File('${projectDir.path}/ios/Runner.xcodeproj/project.pbxproj');
+    final pbxprojFile = File(
+      '${projectDir.path}/ios/Runner.xcodeproj/project.pbxproj',
+    );
     if (pbxprojFile.existsSync()) {
       final content = await pbxprojFile.readAsString();
       if (rewriteBundleIds(content, targetBundleId) != content) {
@@ -251,9 +258,7 @@ class ProjectRenamer {
     }
 
     if (newAppName != null) {
-      print(
-        '   App name: $newAppName${isDryRun ? ' (would change)' : ''}',
-      );
+      print('   App name: $newAppName${isDryRun ? ' (would change)' : ''}');
       if (!isDryRun) {
         await updateIOSAppName(projectDir, newAppName);
       }
@@ -275,7 +280,8 @@ class ProjectRenamer {
       );
       final newContent = content.replaceFirstMapped(
         namePattern,
-        (match) => 'name:${match[1] ?? ''}${match[2] ?? ''}$newName${match[2] ?? ''}',
+        (match) =>
+            'name:${match[1] ?? ''}${match[2] ?? ''}$newName${match[2] ?? ''}',
       );
       await pubspecFile.writeAsString(newContent);
     }
@@ -317,7 +323,12 @@ class ProjectRenamer {
 
   Future<void> _updatePackageConfig(String oldName, String newName) async {
     if (!isDryRun) {
-      await updatePackageConfig(projectDir, oldName, newName, refresh: shouldRefresh);
+      await updatePackageConfig(
+        projectDir,
+        oldName,
+        newName,
+        refresh: shouldRefresh,
+      );
     } else {
       final configFile = File(
         '${projectDir.path}/.dart_tool/package_config.json',

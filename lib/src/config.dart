@@ -22,13 +22,16 @@ class ProjectConfig {
 
   factory ProjectConfig.fromJson(Map<String, dynamic> json) {
     final options = json['options'] as Map<String, dynamic>? ?? {};
-    final replacements = json['custom_replacements'] as Map<String, dynamic>? ?? {};
+    final replacements =
+        json['custom_replacements'] as Map<String, dynamic>? ?? {};
 
     return ProjectConfig(
       name: json['name'] as String?,
       appName: json['app_name'] as String?,
       packageName: json['package_name'] as String?,
-      customReplacements: replacements.map((key, value) => MapEntry(key, value.toString())),
+      customReplacements: replacements.map(
+        (key, value) => MapEntry(key, value.toString()),
+      ),
       backup: options['backup'] as bool?,
       commit: options['commit'] as bool?,
       refresh: options['refresh'] as bool?,
@@ -54,15 +57,8 @@ class ProjectConfig {
       "name": "new_project_name",
       "app_name": "New App Name",
       "package_name": "com.example.new_app",
-      "custom_replacements": {
-        "OldText": "NewText",
-        "AnotherOld": "AnotherNew"
-      },
-      "options": {
-        "backup": true,
-        "commit": false,
-        "refresh": true
-      }
+      "custom_replacements": {"OldText": "NewText", "AnotherOld": "AnotherNew"},
+      "options": {"backup": true, "commit": false, "refresh": true},
     };
 
     final file = File(path);

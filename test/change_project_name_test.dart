@@ -11,14 +11,8 @@ void main() {
         "name": "new_name",
         "app_name": "New App",
         "package_name": "com.example.new",
-        "custom_replacements": {
-          "Old": "New"
-        },
-        "options": {
-          "backup": false,
-          "commit": true,
-          "refresh": false
-        }
+        "custom_replacements": {"Old": "New"},
+        "options": {"backup": false, "commit": true, "refresh": false},
       };
 
       final config = ProjectConfig.fromJson(json);
@@ -33,9 +27,7 @@ void main() {
     });
 
     test('CPN-004: Partial JSON', () {
-      final json = {
-        "name": "only_name"
-      };
+      final json = {"name": "only_name"};
 
       final config = ProjectConfig.fromJson(json);
 
@@ -74,16 +66,19 @@ void main() {
       expect(isValidPackageName('MyApp'), isFalse); // Uppercase
       expect(isValidPackageName('my-app'), isFalse); // Hyphen
       expect(isValidPackageName('1app'), isFalse); // Starts with number
-      expect(isValidPackageName('_app'), isFalse); // Starts with underscore (Wait, is underscore allowed at start?)
+      expect(
+        isValidPackageName('_app'),
+        isFalse,
+      ); // Starts with underscore (Wait, is underscore allowed at start?)
       // The regex was r'^[a-z][a-z0-9_]*$'
       // So it must start with a letter.
     });
 
     test('names starting with underscore', () {
-        // The regex `r'^[a-z][a-z0-9_]*$'` enforces starting with a lowercase letter.
-        // Standard Dart package convention says "all lowercase, with underscores to separate words".
-        // It generally implies starting with a letter.
-        expect(isValidPackageName('_private'), isFalse); 
+      // The regex `r'^[a-z][a-z0-9_]*$'` enforces starting with a lowercase letter.
+      // Standard Dart package convention says "all lowercase, with underscores to separate words".
+      // It generally implies starting with a letter.
+      expect(isValidPackageName('_private'), isFalse);
     });
   });
 
@@ -117,13 +112,21 @@ void main() {
       tempDir = await Directory.systemTemp.createTemp('cpn_test_');
 
       // Create a mock Flutter project
-      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: old_name\nversion: 1.0.0\n');
+      await File(
+        '${tempDir.path}/pubspec.yaml',
+      ).writeAsString('name: old_name\nversion: 1.0.0\n');
       await Directory('${tempDir.path}/lib').create();
-      await File('${tempDir.path}/lib/main.dart').writeAsString('import "package:old_name/old_name.dart";\n// CustomReplaceTag\n');
+      await File('${tempDir.path}/lib/main.dart').writeAsString(
+        'import "package:old_name/old_name.dart";\n// CustomReplaceTag\n',
+      );
       await Directory('${tempDir.path}/android/app').create(recursive: true);
-      await File('${tempDir.path}/android/app/build.gradle').writeAsString('applicationId "com.example.old_name"\n');
+      await File(
+        '${tempDir.path}/android/app/build.gradle',
+      ).writeAsString('applicationId "com.example.old_name"\n');
       await Directory('${tempDir.path}/ios/Runner').create(recursive: true);
-      await File('${tempDir.path}/ios/Runner/Info.plist').writeAsString('<key>CFBundleDisplayName</key><string>Old Name</string>\n');
+      await File('${tempDir.path}/ios/Runner/Info.plist').writeAsString(
+        '<key>CFBundleDisplayName</key><string>Old Name</string>\n',
+      );
     });
 
     tearDown(() async {
@@ -134,14 +137,28 @@ void main() {
 
     test('CPN-014: backup holds flavor Gradle and xcconfig files', () async {
       await Directory('${tempDir.path}/android/app').create(recursive: true);
-      await File('${tempDir.path}/android/app/flavorizr.gradle.kts').writeAsString('x');
+      await File(
+        '${tempDir.path}/android/app/flavorizr.gradle.kts',
+      ).writeAsString('x');
       await Directory('${tempDir.path}/ios/Flutter').create(recursive: true);
-      await File('${tempDir.path}/ios/Flutter/latteDebug.xcconfig').writeAsString('x');
+      await File(
+        '${tempDir.path}/ios/Flutter/latteDebug.xcconfig',
+      ).writeAsString('x');
 
       final backupName = await createBackup(tempDir);
 
-      expect(File('${tempDir.path}/$backupName/android/app/flavorizr.gradle.kts').existsSync(), isTrue);
-      expect(File('${tempDir.path}/$backupName/ios/Flutter/latteDebug.xcconfig').existsSync(), isTrue);
+      expect(
+        File(
+          '${tempDir.path}/$backupName/android/app/flavorizr.gradle.kts',
+        ).existsSync(),
+        isTrue,
+      );
+      expect(
+        File(
+          '${tempDir.path}/$backupName/ios/Flutter/latteDebug.xcconfig',
+        ).existsSync(),
+        isTrue,
+      );
     });
 
     test('CPN-003: Backup creation', () async {
@@ -154,7 +171,9 @@ void main() {
       await renamer.rename('old_name', 'new_name');
 
       // Check if backup exists
-      final backupDirs = tempDir.listSync().whereType<Directory>().where((d) => d.path.contains('.cpn_backup_'));
+      final backupDirs = tempDir.listSync().whereType<Directory>().where(
+        (d) => d.path.contains('.cpn_backup_'),
+      );
       expect(backupDirs.length, equals(1));
 
       final backupDir = backupDirs.first;
@@ -162,7 +181,9 @@ void main() {
       expect(await Directory('${backupDir.path}/lib').exists(), isTrue);
       expect(await File('${backupDir.path}/lib/main.dart').exists(), isTrue);
 
-      final backupPubspec = await File('${backupDir.path}/pubspec.yaml').readAsString();
+      final backupPubspec = await File(
+        '${backupDir.path}/pubspec.yaml',
+      ).readAsString();
       expect(backupPubspec, contains('name: old_name'));
     });
 
@@ -177,15 +198,23 @@ void main() {
         },
       );
 
-      await renamer.rename('old_name', 'new_name', newAppName: 'New Display Name');
+      await renamer.rename(
+        'old_name',
+        'new_name',
+        newAppName: 'New Display Name',
+      );
 
       // Check main.dart
-      final mainContent = await File('${tempDir.path}/lib/main.dart').readAsString();
+      final mainContent = await File(
+        '${tempDir.path}/lib/main.dart',
+      ).readAsString();
       expect(mainContent, contains('ReplacedSuccess'));
       expect(mainContent, isNot(contains('CustomReplaceTag')));
 
       // Check Info.plist
-      final infoPlist = await File('${tempDir.path}/ios/Runner/Info.plist').readAsString();
+      final infoPlist = await File(
+        '${tempDir.path}/ios/Runner/Info.plist',
+      ).readAsString();
       expect(infoPlist, contains('New Display Name'));
     });
 
@@ -193,7 +222,9 @@ void main() {
       final backupName = await createBackup(tempDir);
 
       // Simulate a botched rename.
-      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: broken\n');
+      await File(
+        '${tempDir.path}/pubspec.yaml',
+      ).writeAsString('name: broken\n');
       await File('${tempDir.path}/lib/main.dart').writeAsString('corrupted');
 
       await restoreBackup(tempDir, backupName);
@@ -214,14 +245,22 @@ void main() {
       await widgetTest.writeAsString("import 'package:old_name/main.dart';\n");
       final readme = File('${tempDir.path}/README.md');
       await readme.writeAsString('OldTag\n');
-      final ktDir = Directory('${tempDir.path}/android/app/src/main/kotlin/com/example/oldname')
-        ..createSync(recursive: true);
-      await File('${ktDir.path}/MainActivity.kt').writeAsString('package com.example.oldname\n');
-      await File('${tempDir.path}/android/app/build.gradle')
-          .writeAsString('applicationId "com.example.oldname"\n');
+      final ktDir = Directory(
+        '${tempDir.path}/android/app/src/main/kotlin/com/example/oldname',
+      )..createSync(recursive: true);
+      await File(
+        '${ktDir.path}/MainActivity.kt',
+      ).writeAsString('package com.example.oldname\n');
+      await File(
+        '${tempDir.path}/android/app/build.gradle',
+      ).writeAsString('applicationId "com.example.oldname"\n');
 
       final before = {
-        for (final f in [widgetTest, readme, File('${ktDir.path}/MainActivity.kt')])
+        for (final f in [
+          widgetTest,
+          readme,
+          File('${ktDir.path}/MainActivity.kt'),
+        ])
           f.path: await f.readAsString(),
       };
 
@@ -235,10 +274,16 @@ void main() {
       await restoreBackup(tempDir, backupName);
 
       for (final entry in before.entries) {
-        expect(await File(entry.key).readAsString(), entry.value, reason: entry.key);
+        expect(
+          await File(entry.key).readAsString(),
+          entry.value,
+          reason: entry.key,
+        );
       }
       expect(
-        Directory('${tempDir.path}/android/app/src/main/kotlin/com/example/newname').existsSync(),
+        Directory(
+          '${tempDir.path}/android/app/src/main/kotlin/com/example/newname',
+        ).existsSync(),
         isFalse,
       );
     });
@@ -246,21 +291,37 @@ void main() {
     test('CPN-010: backup skips Pods and Gradle caches', () async {
       await Directory('${tempDir.path}/ios/Pods').create(recursive: true);
       await File('${tempDir.path}/ios/Pods/big.txt').writeAsString('x');
-      await Directory('${tempDir.path}/android/.gradle').create(recursive: true);
-      await File('${tempDir.path}/android/.gradle/cache.bin').writeAsString('x');
+      await Directory(
+        '${tempDir.path}/android/.gradle',
+      ).create(recursive: true);
+      await File(
+        '${tempDir.path}/android/.gradle/cache.bin',
+      ).writeAsString('x');
 
       final backupName = await createBackup(tempDir);
 
-      expect(Directory('${tempDir.path}/$backupName/ios/Pods').existsSync(), isFalse);
-      expect(Directory('${tempDir.path}/$backupName/android/.gradle').existsSync(), isFalse);
-      expect(File('${tempDir.path}/$backupName/pubspec.yaml').existsSync(), isTrue);
+      expect(
+        Directory('${tempDir.path}/$backupName/ios/Pods').existsSync(),
+        isFalse,
+      );
+      expect(
+        Directory('${tempDir.path}/$backupName/android/.gradle').existsSync(),
+        isFalse,
+      );
+      expect(
+        File('${tempDir.path}/$backupName/pubspec.yaml').existsSync(),
+        isTrue,
+      );
     });
   });
 
   group('meta', () {
     test('CPN-VERSION: packageVersion matches pubspec.yaml', () async {
       final pubspec = await File('pubspec.yaml').readAsString();
-      final match = RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec);
+      final match = RegExp(
+        r'^version:\s*(\S+)',
+        multiLine: true,
+      ).firstMatch(pubspec);
       expect(match?.group(1), equals(packageVersion));
     });
 
@@ -292,8 +353,11 @@ void main() {
         "import 'package:app_utils/c.dart';\n",
       );
 
-      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false)
-          .rename('app', 'my_app');
+      await ProjectRenamer(
+        projectDir: tempDir,
+        shouldBackup: false,
+        shouldRefresh: false,
+      ).rename('app', 'my_app');
 
       final main = await File('${tempDir.path}/lib/main.dart').readAsString();
       expect(main, contains("package:my_app/a.dart"));
@@ -303,11 +367,15 @@ void main() {
     });
 
     test('CPN-006: rewrites quoted pubspec name with CRLF', () async {
-      await File('${tempDir.path}/pubspec.yaml')
-          .writeAsString('name: "app"\r\nversion: 1.0.0\r\n');
+      await File(
+        '${tempDir.path}/pubspec.yaml',
+      ).writeAsString('name: "app"\r\nversion: 1.0.0\r\n');
 
-      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false)
-          .rename('app', 'my_app');
+      await ProjectRenamer(
+        projectDir: tempDir,
+        shouldBackup: false,
+        shouldRefresh: false,
+      ).rename('app', 'my_app');
 
       expect(
         await File('${tempDir.path}/pubspec.yaml').readAsString(),
@@ -320,8 +388,11 @@ void main() {
         '# old name: app\nname: app\ndependencies:\n  app_utils: ^1.0.0\n',
       );
 
-      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false)
-          .rename('app', 'my_app');
+      await ProjectRenamer(
+        projectDir: tempDir,
+        shouldBackup: false,
+        shouldRefresh: false,
+      ).rename('app', 'my_app');
 
       expect(
         await File('${tempDir.path}/pubspec.yaml').readAsString(),
@@ -343,21 +414,32 @@ void main() {
       }
     });
 
-    test('CPN-008: dry run says nothing about an unchanged bundle id', () async {
-      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
-      await Directory('${tempDir.path}/ios/Runner.xcodeproj').create(recursive: true);
-      await File('${tempDir.path}/ios/Runner.xcodeproj/project.pbxproj')
-          .writeAsString('PRODUCT_BUNDLE_IDENTIFIER = com.x.app;\n');
+    test(
+      'CPN-008: dry run says nothing about an unchanged bundle id',
+      () async {
+        await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
+        await Directory(
+          '${tempDir.path}/ios/Runner.xcodeproj',
+        ).create(recursive: true);
+        await File(
+          '${tempDir.path}/ios/Runner.xcodeproj/project.pbxproj',
+        ).writeAsString('PRODUCT_BUNDLE_IDENTIFIER = com.x.app;\n');
 
-      final lines = <String>[];
-      await runZoned(
-        () => ProjectRenamer(projectDir: tempDir, isDryRun: true, shouldRefresh: false)
-            .rename('app', 'app', newPackageName: 'com.x.app'),
-        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => lines.add(line)),
-      );
+        final lines = <String>[];
+        await runZoned(
+          () => ProjectRenamer(
+            projectDir: tempDir,
+            isDryRun: true,
+            shouldRefresh: false,
+          ).rename('app', 'app', newPackageName: 'com.x.app'),
+          zoneSpecification: ZoneSpecification(
+            print: (_, _, _, line) => lines.add(line),
+          ),
+        );
 
-      expect(lines.where((l) => l.contains('Bundle ID')), isEmpty);
-    });
+        expect(lines.where((l) => l.contains('Bundle ID')), isEmpty);
+      },
+    );
   });
 
   group('CPN-009', () {
@@ -384,7 +466,11 @@ void main() {
     }
 
     Future<int> commitCount() async {
-      final r = await Process.run('git', ['rev-list', '--count', 'HEAD'], workingDirectory: tempDir.path);
+      final r = await Process.run('git', [
+        'rev-list',
+        '--count',
+        'HEAD',
+      ], workingDirectory: tempDir.path);
       return r.exitCode == 0 ? int.parse(r.stdout.toString().trim()) : 0;
     }
 
@@ -392,11 +478,19 @@ void main() {
       await initRepo();
       await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
       await Process.run('git', ['add', '.'], workingDirectory: tempDir.path);
-      await Process.run('git', ['commit', '-m', 'init'], workingDirectory: tempDir.path);
+      await Process.run('git', [
+        'commit',
+        '-m',
+        'init',
+      ], workingDirectory: tempDir.path);
       await File('${tempDir.path}/notes.txt').writeAsString('wip');
 
-      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false, shouldCommit: true)
-          .rename('app', 'my_app');
+      await ProjectRenamer(
+        projectDir: tempDir,
+        shouldBackup: false,
+        shouldRefresh: false,
+        shouldCommit: true,
+      ).rename('app', 'my_app');
 
       expect(await commitCount(), 1);
     });
@@ -405,12 +499,22 @@ void main() {
       await initRepo();
       await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
       await Process.run('git', ['add', '.'], workingDirectory: tempDir.path);
-      await Process.run('git', ['commit', '-m', 'init'], workingDirectory: tempDir.path);
-      final backup = Directory('${tempDir.path}/.cpn_backup_2026-01-01T00-00-00')..createSync();
+      await Process.run('git', [
+        'commit',
+        '-m',
+        'init',
+      ], workingDirectory: tempDir.path);
+      final backup = Directory(
+        '${tempDir.path}/.cpn_backup_2026-01-01T00-00-00',
+      )..createSync();
       await File('${backup.path}/pubspec.yaml').writeAsString('name: app\n');
 
-      await ProjectRenamer(projectDir: tempDir, shouldBackup: false, shouldRefresh: false, shouldCommit: true)
-          .rename('app', 'my_app');
+      await ProjectRenamer(
+        projectDir: tempDir,
+        shouldBackup: false,
+        shouldRefresh: false,
+        shouldCommit: true,
+      ).rename('app', 'my_app');
 
       expect(await commitCount(), 2);
     });
@@ -419,13 +523,23 @@ void main() {
       await initRepo();
       await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
       await Process.run('git', ['add', '.'], workingDirectory: tempDir.path);
-      await Process.run('git', ['commit', '-m', 'init'], workingDirectory: tempDir.path);
+      await Process.run('git', [
+        'commit',
+        '-m',
+        'init',
+      ], workingDirectory: tempDir.path);
 
-      await ProjectRenamer(projectDir: tempDir, shouldBackup: true, shouldRefresh: false, shouldCommit: true)
-          .rename('app', 'my_app');
+      await ProjectRenamer(
+        projectDir: tempDir,
+        shouldBackup: true,
+        shouldRefresh: false,
+        shouldCommit: true,
+      ).rename('app', 'my_app');
 
       expect(await commitCount(), 2);
-      final tracked = await Process.run('git', ['ls-files'], workingDirectory: tempDir.path);
+      final tracked = await Process.run('git', [
+        'ls-files',
+      ], workingDirectory: tempDir.path);
       expect(tracked.stdout.toString(), isNot(contains('.cpn_backup_')));
     });
   });
@@ -443,19 +557,30 @@ void main() {
       }
     });
 
-    test('CPN-012: dry run names dart pub get for a pure Dart project', () async {
-      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
-      await Directory('${tempDir.path}/.dart_tool').create();
-      await File('${tempDir.path}/.dart_tool/package_config.json').writeAsString(
-          '{"configVersion":2,"packages":[{"name":"app","rootUri":"../"}]}');
+    test(
+      'CPN-012: dry run names dart pub get for a pure Dart project',
+      () async {
+        await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
+        await Directory('${tempDir.path}/.dart_tool').create();
+        await File(
+          '${tempDir.path}/.dart_tool/package_config.json',
+        ).writeAsString(
+          '{"configVersion":2,"packages":[{"name":"app","rootUri":"../"}]}',
+        );
 
-      final lines = <String>[];
-      await runZoned(
-        () => ProjectRenamer(projectDir: tempDir, isDryRun: true).rename('app', 'new_app'),
-        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => lines.add(line)),
-      );
+        final lines = <String>[];
+        await runZoned(
+          () => ProjectRenamer(
+            projectDir: tempDir,
+            isDryRun: true,
+          ).rename('app', 'new_app'),
+          zoneSpecification: ZoneSpecification(
+            print: (_, _, _, line) => lines.add(line),
+          ),
+        );
 
-      expect(lines, contains('   → Would also run dart pub get'));
-    });
+        expect(lines, contains('   → Would also run dart pub get'));
+      },
+    );
   });
 }

@@ -4,11 +4,10 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
-/// Package version. Kept in sync with pubspec.yaml (asserted by CPN-VERSION test).
+// Package version. Kept in sync with pubspec.yaml (asserted by CPN-VERSION test).
 const packageVersion = '2.1.0';
 
-/// Builds the default `com.example.*` application id / bundle id for [name].
-/// Underscores are stripped — iOS bundle identifiers may not contain them.
+// Underscores are stripped, iOS bundle identifiers may not contain them.
 String defaultAppId(String name) => 'com.example.${name.replaceAll('_', '')}';
 
 Future<List<File>> findDartFiles(Directory dir) async {
@@ -18,28 +17,30 @@ Future<List<File>> findDartFiles(Directory dir) async {
   await for (final entity in dir.list(recursive: true, followLinks: false)) {
     if (entity is File &&
         entity.path.endsWith('.dart') &&
-        !p.split(p.relative(entity.path, from: dir.path)).any((segment) =>
-            segment == 'build' ||
-            segment == '.dart_tool' ||
-            segment.startsWith('.cpn_backup'))) {
+        !p
+            .split(p.relative(entity.path, from: dir.path))
+            .any(
+              (segment) =>
+                  segment == 'build' ||
+                  segment == '.dart_tool' ||
+                  segment.startsWith('.cpn_backup'),
+            )) {
       files.add(entity);
     }
   }
   return files;
 }
 
-/// Copies a directory recursively to a target location.
 Future<void> copyDirectory(Directory source, Directory destination) async {
   await destination.create(recursive: true);
   await for (final entity in source.list(recursive: false)) {
     if (entity is Directory) {
-      final newDirectory =
-          Directory(p.join(destination.path, p.basename(entity.path)));
-      await copyDirectory(entity, newDirectory);
-    } else if (entity is File) {
-      await entity.copy(
+      final newDirectory = Directory(
         p.join(destination.path, p.basename(entity.path)),
       );
+      await copyDirectory(entity, newDirectory);
+    } else if (entity is File) {
+      await entity.copy(p.join(destination.path, p.basename(entity.path)));
     }
   }
 }
@@ -53,9 +54,12 @@ const _backupFiles = [
   'ios/Runner/Info.plist',
 ];
 
-/// Creates a backup of the project's critical files.
 Future<String> createBackup(Directory projectDir) async {
-  final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
+  final timestamp = DateTime.now()
+      .toIso8601String()
+      .replaceAll(':', '-')
+      .split('.')
+      .first;
   final backupName = '.cpn_backup_$timestamp';
   final backupDir = Directory('${projectDir.path}/$backupName');
 
@@ -64,9 +68,14 @@ Future<String> createBackup(Directory projectDir) async {
   }
   await backupDir.create(recursive: true);
 
-  final androidSrc = Directory(p.join(projectDir.path, 'android', 'app', 'src'));
+  final androidSrc = Directory(
+    p.join(projectDir.path, 'android', 'app', 'src'),
+  );
   if (await androidSrc.exists()) {
-    await copyDirectory(androidSrc, Directory(p.join(backupDir.path, 'android', 'app', 'src')));
+    await copyDirectory(
+      androidSrc,
+      Directory(p.join(backupDir.path, 'android', 'app', 'src')),
+    );
   }
 
   final files = [
@@ -77,7 +86,9 @@ Future<String> createBackup(Directory projectDir) async {
   ];
   for (final file in files) {
     if (await file.exists()) {
-      final target = File(p.join(backupDir.path, p.relative(file.path, from: projectDir.path)));
+      final target = File(
+        p.join(backupDir.path, p.relative(file.path, from: projectDir.path)),
+      );
       await target.parent.create(recursive: true);
       await file.copy(target.path);
     }
@@ -99,29 +110,32 @@ Future<void> restoreBackup(Directory projectDir, String backupName) async {
   }
 
   // Can't use findDartFiles here, it excludes .cpn_backup paths by design.
-  await for (final entity in backupDir.list(recursive: true, followLinks: false)) {
+  await for (final entity in backupDir.list(
+    recursive: true,
+    followLinks: false,
+  )) {
     if (entity is File && !p.isWithin(srcBackup.path, entity.path)) {
-      final target = File(p.join(projectDir.path, p.relative(entity.path, from: backupDir.path)));
+      final target = File(
+        p.join(projectDir.path, p.relative(entity.path, from: backupDir.path)),
+      );
       await target.parent.create(recursive: true);
       await entity.copy(target.path);
     }
   }
 }
 
-/// Validates a Dart package name according to Dart package naming conventions.
 bool isValidPackageName(String name) {
   final regex = RegExp(r'^[a-z][a-z0-9_]*$');
   return regex.hasMatch(name);
 }
 
-/// Normalizes a string into a valid Dart package name (lowercase, underscores).
 String normalizeName(String name) {
   // Insert underscore before uppercase letters (except the first one)
   final camelCaseRegex = RegExp(r'(?<!^)([A-Z])');
   final withUnderscores = name.trim().replaceAllMapped(
-        camelCaseRegex,
-        (match) => '_${match.group(1)}',
-      );
+    camelCaseRegex,
+    (match) => '_${match.group(1)}',
+  );
 
   return withUnderscores
       .toLowerCase()
@@ -130,17 +144,15 @@ String normalizeName(String name) {
       .replaceAll(RegExp(r'^_+|_+$'), '');
 }
 
-/// Checks if the directory is a git repository.
 Future<bool> isGitRepository(Directory dir) async {
   final gitDir = Directory('${dir.path}/.git');
   if (gitDir.existsSync()) return true;
 
   try {
-    final result = await Process.run(
-      'git',
-      ['rev-parse', '--is-inside-work-tree'],
-      workingDirectory: dir.path,
-    );
+    final result = await Process.run('git', [
+      'rev-parse',
+      '--is-inside-work-tree',
+    ], workingDirectory: dir.path);
     return result.exitCode == 0;
   } catch (_) {
     return false;
@@ -149,41 +161,44 @@ Future<bool> isGitRepository(Directory dir) async {
 
 Future<bool> isWorkingTreeClean(Directory dir) async {
   try {
-    final result = await Process.run(
-      'git',
-      ['status', '--porcelain', '--untracked-files=normal', '--', ':/', ':(exclude).cpn_backup_*'],
-      workingDirectory: dir.path,
-    );
+    final result = await Process.run('git', [
+      'status',
+      '--porcelain',
+      '--untracked-files=normal',
+      '--',
+      ':/',
+      ':(exclude).cpn_backup_*',
+    ], workingDirectory: dir.path);
     return result.exitCode == 0 && result.stdout.toString().trim().isEmpty;
   } catch (_) {
     return false;
   }
 }
 
-/// Creates a git commit with the given message.
 Future<bool> createGitCommit(Directory dir, String message) async {
   try {
     // 1. Stage all changes
-    final addResult = await Process.run(
-      'git',
-      ['add', '-A', '--', '.', ':(exclude).cpn_backup_*'],
-      workingDirectory: dir.path,
-    );
+    final addResult = await Process.run('git', [
+      'add',
+      '-A',
+      '--',
+      '.',
+      ':(exclude).cpn_backup_*',
+    ], workingDirectory: dir.path);
     if (addResult.exitCode != 0) return false;
 
     // 2. Commit
-    final commitResult = await Process.run(
-      'git',
-      ['commit', '-m', message],
-      workingDirectory: dir.path,
-    );
+    final commitResult = await Process.run('git', [
+      'commit',
+      '-m',
+      message,
+    ], workingDirectory: dir.path);
     return commitResult.exitCode == 0;
   } catch (_) {
     return false;
   }
 }
 
-/// Updates the '.dart_tool/package_config.json' file.
 Future<void> updatePackageConfig(
   Directory projectDir,
   String oldName,
@@ -239,7 +254,11 @@ Future<void> runPubGet([Directory? projectDir]) async {
 
   if (!isFlutterProject(dir)) {
     print('\n🚀 Running dart pub get...');
-    await runCommand(['pub', 'get'], executable: 'dart', workingDirectory: dir.path);
+    await runCommand(
+      ['pub', 'get'],
+      executable: 'dart',
+      workingDirectory: dir.path,
+    );
     return;
   }
 
@@ -283,7 +302,6 @@ Future<int> runCommand(
   }
 }
 
-/// Extracts the current Android package name from build.gradle or build.gradle.kts
 Future<String?> getOldPackageName(Directory projectDir) async {
   final gradleFile = File('${projectDir.path}/android/app/build.gradle');
   final gradleKtsFile = File('${projectDir.path}/android/app/build.gradle.kts');
@@ -299,8 +317,18 @@ Future<String?> getOldPackageName(Directory projectDir) async {
   // Try to find applicationId or namespace
   // Groovy uses `applicationId "com.example"`
   // Kotlin uses `applicationId = "com.example"`
-  final appIdRegex = RegExp(r'applicationId\s*=?\s*["'']([^"'']+)["'']');
-  final namespaceRegex = RegExp(r'namespace\s*=?\s*["'']([^"'']+)["'']');
+  final appIdRegex = RegExp(
+    r'applicationId\s*=?\s*["'
+    ']([^"'
+    ']+)["'
+    ']',
+  );
+  final namespaceRegex = RegExp(
+    r'namespace\s*=?\s*["'
+    ']([^"'
+    ']+)["'
+    ']',
+  );
 
   final appIdMatch = appIdRegex.firstMatch(content);
   if (appIdMatch != null) return appIdMatch.group(1);
@@ -311,7 +339,11 @@ Future<String?> getOldPackageName(Directory projectDir) async {
   return null;
 }
 
-List<File> _filesIn(Directory projectDir, String folder, List<String> extensions) {
+List<File> _filesIn(
+  Directory projectDir,
+  String folder,
+  List<String> extensions,
+) {
   final dir = Directory(p.join(projectDir.path, folder));
   if (!dir.existsSync()) return [];
   return dir
@@ -330,11 +362,12 @@ List<File> _xcconfigFiles(Directory projectDir) =>
 String _replacePackageId(String content, String oldId, String newId) {
   // A trailing `.` is allowed so `com.old.app.MainActivity` still matches,
   // while `com.old.app2` does not.
-  final pattern = RegExp('(?<![A-Za-z0-9_.])${RegExp.escape(oldId)}(?![A-Za-z0-9_])');
+  final pattern = RegExp(
+    '(?<![A-Za-z0-9_.])${RegExp.escape(oldId)}(?![A-Za-z0-9_])',
+  );
   return content.replaceAll(pattern, newId);
 }
 
-/// Updates the Android package name in all relevant files and renames the directory structure.
 Future<void> updateAndroidPackageName(
   Directory projectDir,
   String oldPackageName,
@@ -360,7 +393,11 @@ Future<void> updateAndroidPackageName(
       final content = await file.readAsString();
       // Only replace if it contains the package name (sometimes it's in the manifest tag)
       if (content.contains(oldPackageName)) {
-        final updated = _replacePackageId(content, oldPackageName, newPackageName);
+        final updated = _replacePackageId(
+          content,
+          oldPackageName,
+          newPackageName,
+        );
         await file.writeAsString(updated);
         print('✅ Updated: android/app/src/.../${p.basename(file.path)}');
       }
@@ -373,8 +410,9 @@ Future<void> updateAndroidPackageName(
 
   for (final sourceSet in sourceSets) {
     for (final lang in languages) {
-      final sourceDir =
-          Directory('${projectDir.path}/android/app/src/$sourceSet/$lang');
+      final sourceDir = Directory(
+        '${projectDir.path}/android/app/src/$sourceSet/$lang',
+      );
       if (sourceDir.existsSync()) {
         await _processSourceDirectory(
           sourceDir,
@@ -400,7 +438,11 @@ Future<void> _processSourceDirectory(
     if (file.path.endsWith('.kt') || file.path.endsWith('.java')) {
       final content = await file.readAsString();
       if (content.contains(oldPackageName)) {
-        final updated = _replacePackageId(content, oldPackageName, newPackageName);
+        final updated = _replacePackageId(
+          content,
+          oldPackageName,
+          newPackageName,
+        );
         await file.writeAsString(updated);
       }
     }
@@ -425,7 +467,8 @@ Future<void> _processSourceDirectory(
           entity: '${newPackageDir.path}/${p.basename(entity.path)}',
       };
       for (final target in moves.values) {
-        if (FileSystemEntity.typeSync(target) != FileSystemEntityType.notFound) {
+        if (FileSystemEntity.typeSync(target) !=
+            FileSystemEntityType.notFound) {
           oldPackageDir.parent.createSync(recursive: true);
           tempDir.renameSync(oldPackageDir.path);
           throw FileSystemException('Refusing to overwrite', target);
@@ -483,7 +526,9 @@ Future<bool> _renameFlavorValues(
     for (final content in contents.values)
       for (final match in pattern.allMatches(content))
         if (match[2] case final name?
-            when name.isNotEmpty && !name.startsWith('@') && !name.contains(r'$'))
+            when name.isNotEmpty &&
+                !name.startsWith('@') &&
+                !name.contains(r'$'))
           name,
   ], appName);
 
@@ -499,10 +544,10 @@ Future<bool> _renameFlavorValues(
   return contents.values.any(pattern.hasMatch);
 }
 
-/// Updates the Android app display name in AndroidManifest.xml
 Future<void> updateAndroidAppName(Directory projectDir, String appName) async {
-  final manifestFile =
-      File('${projectDir.path}/android/app/src/main/AndroidManifest.xml');
+  final manifestFile = File(
+    '${projectDir.path}/android/app/src/main/AndroidManifest.xml',
+  );
   String? labelReference;
   if (manifestFile.existsSync()) {
     final content = await manifestFile.readAsString();
@@ -534,7 +579,9 @@ Future<void> updateAndroidAppName(Directory projectDir, String appName) async {
     appName,
   );
   if (labelReference != null && !hasFlavorName) {
-    print('⚠️  android:label points to $labelReference, update it in res/values/strings.xml.');
+    print(
+      '⚠️  android:label points to $labelReference, update it in res/values/strings.xml.',
+    );
   }
 }
 
@@ -561,10 +608,10 @@ String rewriteBundleIds(String pbxproj, String newBase) {
   });
 }
 
-/// Updates the iOS bundle identifier in project.pbxproj
 Future<void> updateIOSBundleId(Directory projectDir, String bundleId) async {
-  final pbxprojFile =
-      File('${projectDir.path}/ios/Runner.xcodeproj/project.pbxproj');
+  final pbxprojFile = File(
+    '${projectDir.path}/ios/Runner.xcodeproj/project.pbxproj',
+  );
   if (pbxprojFile.existsSync()) {
     final content = await pbxprojFile.readAsString();
     final updated = rewriteBundleIds(content, bundleId);
@@ -574,7 +621,6 @@ Future<void> updateIOSBundleId(Directory projectDir, String bundleId) async {
   }
 }
 
-/// Updates the iOS app display name in Info.plist
 Future<void> updateIOSAppName(Directory projectDir, String appName) async {
   final infoPlistFile = File('${projectDir.path}/ios/Runner/Info.plist');
   if (infoPlistFile.existsSync()) {
@@ -602,7 +648,10 @@ Future<void> updateIOSAppName(Directory projectDir, String appName) async {
   await _renameFlavorValues(
     projectDir,
     _xcconfigFiles(projectDir),
-    RegExp(r'^(BUNDLE_(?:DISPLAY_)?NAME[ \t]*=[ \t]*)([^\r\n]*)', multiLine: true),
+    RegExp(
+      r'^(BUNDLE_(?:DISPLAY_)?NAME[ \t]*=[ \t]*)([^\r\n]*)',
+      multiLine: true,
+    ),
     appName,
   );
 }

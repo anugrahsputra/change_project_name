@@ -72,7 +72,8 @@ Future<void> main(List<String> arguments) async {
   print('📦 Current project name: $oldName');
 
   String? newName;
-  String? packageName = argResults['package-name'] as String? ?? config?.packageName;
+  String? packageName =
+      argResults['package-name'] as String? ?? config?.packageName;
   String? appName = argResults['app-name'] as String? ?? config?.appName;
   final isInteractive = argResults['interactive'] as bool;
 
@@ -90,7 +91,9 @@ Future<void> main(List<String> arguments) async {
 
   if (newName == null || newName.isEmpty) {
     print('❌ New project name cannot be empty!');
-    print('Use --value <name>, --interactive, --config <file>, or provide name as argument');
+    print(
+      'Use --value <name>, --interactive, --config <file>, or provide name as argument',
+    );
     _showUsage(parser);
     exit(1);
   }
@@ -112,28 +115,60 @@ Future<void> main(List<String> arguments) async {
 
   if (isInteractive) {
     // Interactive Wizard for other fields
-    final defaultAppName = appName ?? newName.split('_').map((s) => s[0].toUpperCase() + s.substring(1)).join(' ');
+    final defaultAppName =
+        appName ??
+        newName
+            .split('_')
+            .map((s) => s[0].toUpperCase() + s.substring(1))
+            .join(' ');
     stdout.write('✏️  Enter App Display Name [default: $defaultAppName]: ');
     final appInput = stdin.readLineSync()?.trim();
-    appName = (appInput == null || appInput.isEmpty) ? defaultAppName : appInput;
+    appName = (appInput == null || appInput.isEmpty)
+        ? defaultAppName
+        : appInput;
 
     final defaultPackage = packageName ?? defaultAppId(newName);
-    stdout.write('✏️  Enter Package Name / Bundle ID [default: $defaultPackage]: ');
+    stdout.write(
+      '✏️  Enter Package Name / Bundle ID [default: $defaultPackage]: ',
+    );
     final pkgInput = stdin.readLineSync()?.trim();
-    packageName = (pkgInput == null || pkgInput.isEmpty) ? defaultPackage : pkgInput;
+    packageName = (pkgInput == null || pkgInput.isEmpty)
+        ? defaultPackage
+        : pkgInput;
 
     print('\n📋 Summary of changes:');
     print('   - Project Name: $oldName -> $newName');
     print('   - App Display Name: $appName');
     print('   - Package Name: $packageName');
-    print('   - Backup: ${argResults.wasParsed('backup') ? argResults['backup'] : (config?.backup ?? true) ? 'YES' : 'NO'}');
+    print(
+      '   - Backup: ${argResults.wasParsed('backup')
+          ? argResults['backup']
+          : (config?.backup ?? true)
+          ? 'YES'
+          : 'NO'}',
+    );
     print('   - Dry Run: ${argResults['dry-run'] ? 'YES' : 'NO'}');
-    print('   - Git Commit: ${argResults.wasParsed('commit') ? argResults['commit'] : (config?.commit ?? false) ? 'YES' : 'NO'}');
-    print('   - Refresh (clean/get): ${argResults.wasParsed('refresh') ? argResults['refresh'] : (config?.refresh ?? true) ? 'YES' : 'NO'}');
+    print(
+      '   - Git Commit: ${argResults.wasParsed('commit')
+          ? argResults['commit']
+          : (config?.commit ?? false)
+          ? 'YES'
+          : 'NO'}',
+    );
+    print(
+      '   - Refresh (clean/get): ${argResults.wasParsed('refresh')
+          ? argResults['refresh']
+          : (config?.refresh ?? true)
+          ? 'YES'
+          : 'NO'}',
+    );
 
     stdout.write('\n🚀 Proceed with these changes? [Y/n]: ');
     final confirm = stdin.readLineSync()?.trim().toLowerCase();
-    if (confirm != null && confirm.isNotEmpty && confirm != 'y' && confirm != 'yes') {
+    if (confirm != null &&
+        confirm.isNotEmpty &&
+        confirm != 'y' &&
+        confirm != 'yes') {
       print('❌ Aborted by user.');
       exit(0);
     }
@@ -153,7 +188,9 @@ Future<void> main(List<String> arguments) async {
     if (idx > 0) {
       customReplacements[option.substring(0, idx)] = option.substring(idx + 1);
     } else {
-      print('⚠️  Warning: Invalid replacement format "$option". Use "old:new".');
+      print(
+        '⚠️  Warning: Invalid replacement format "$option". Use "old:new".',
+      );
     }
   }
 
@@ -161,12 +198,17 @@ Future<void> main(List<String> arguments) async {
     projectDir: currentDir,
     isDryRun: argResults['dry-run'] as bool,
     isVerbose: argResults['verbose'] as bool,
-    shouldRefresh: argResults.wasParsed('refresh') ? argResults['refresh'] as bool : (config?.refresh ?? true),
-    shouldCommit: argResults.wasParsed('commit') ? argResults['commit'] as bool : (config?.commit ?? false),
-    shouldBackup: argResults.wasParsed('backup') ? argResults['backup'] as bool : (config?.backup ?? true),
+    shouldRefresh: argResults.wasParsed('refresh')
+        ? argResults['refresh'] as bool
+        : (config?.refresh ?? true),
+    shouldCommit: argResults.wasParsed('commit')
+        ? argResults['commit'] as bool
+        : (config?.commit ?? false),
+    shouldBackup: argResults.wasParsed('backup')
+        ? argResults['backup'] as bool
+        : (config?.backup ?? true),
     customReplacements: customReplacements,
   );
-
 
   try {
     await renamer.rename(
@@ -234,11 +276,7 @@ ArgParser _argParser() {
       negatable: false,
       help: 'Show this help message',
     )
-    ..addFlag(
-      'version',
-      negatable: false,
-      help: 'Show the version and exit',
-    )
+    ..addFlag('version', negatable: false, help: 'Show the version and exit')
     ..addFlag(
       'interactive',
       abbr: 'i',
@@ -262,7 +300,8 @@ ArgParser _argParser() {
     ..addFlag(
       'refresh',
       negatable: true,
-      help: 'Run "dart pub get" after renaming, or "flutter clean" and "flutter pub get" for a Flutter app',
+      help:
+          'Run "dart pub get" after renaming, or "flutter clean" and "flutter pub get" for a Flutter app',
       defaultsTo: true,
     )
     ..addFlag(
@@ -283,4 +322,4 @@ ArgParser _argParser() {
       help: 'Custom search and replace pairs (e.g., "Old:New")',
       valueHelp: 'old:new',
     );
-    }
+}
