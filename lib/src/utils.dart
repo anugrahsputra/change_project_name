@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 /// Package version. Kept in sync with pubspec.yaml (asserted by CPN-VERSION test).
 const packageVersion = '2.1.0';
@@ -212,7 +213,7 @@ Future<void> updatePackageConfig(
         );
         print('✅ Updated: .dart_tool/package_config.json');
         if (refresh) {
-          await runPubGet();
+          await runPubGet(projectDir);
         }
       }
     }
@@ -221,21 +222,50 @@ Future<void> updatePackageConfig(
   }
 }
 
-Future<void> runPubGet() async {
-  print('\n🚀 Running flutter clean...');
-  final cleanExitCode = await runCommand(['clean']);
-
-  if (cleanExitCode == 0) {
-    print('\n🚀 Running flutter pub get...');
-    await runCommand(['pub', 'get']);
+bool isFlutterProject(Directory projectDir) {
+  try {
+    final pubspec = File(p.join(projectDir.path, 'pubspec.yaml'));
+    return switch (loadYaml(pubspec.readAsStringSync())) {
+      {'dependencies': {'flutter': {'sdk': 'flutter'}}} => true,
+      _ => false,
+    };
+  } catch (_) {
+    return false;
   }
 }
 
-Future<int> runCommand(List<String> args) async {
-  print('Running command: flutter ${args.join(' ')}');
+Future<void> runPubGet([Directory? projectDir]) async {
+  final dir = projectDir ?? Directory.current;
+
+  if (!isFlutterProject(dir)) {
+    print('\n🚀 Running dart pub get...');
+    await runCommand(['pub', 'get'], executable: 'dart', workingDirectory: dir.path);
+    return;
+  }
+
+  print('\n🚀 Running flutter clean...');
+  final cleanExitCode = await runCommand(['clean'], workingDirectory: dir.path);
+
+  if (cleanExitCode == 0) {
+    print('\n🚀 Running flutter pub get...');
+    await runCommand(['pub', 'get'], workingDirectory: dir.path);
+  }
+}
+
+Future<int> runCommand(
+  List<String> args, {
+  String executable = 'flutter',
+  String? workingDirectory,
+}) async {
+  print('Running command: $executable ${args.join(' ')}');
 
   try {
-    final process = await Process.start('flutter', args, runInShell: Platform.isWindows);
+    final process = await Process.start(
+      executable,
+      args,
+      workingDirectory: workingDirectory,
+      runInShell: Platform.isWindows,
+    );
     process.stdout.transform(utf8.decoder).listen(stdout.write);
     process.stderr.transform(utf8.decoder).listen(stderr.write);
     final exitCode = await process.exitCode;
@@ -247,7 +277,7 @@ Future<int> runCommand(List<String> args) async {
     }
     return exitCode;
   } catch (e) {
-    stderr.writeln('Failed to run command: flutter ${args.join(' ')}');
+    stderr.writeln('Failed to run command: $executable ${args.join(' ')}');
     stderr.writeln('Error: $e');
     return -1;
   }

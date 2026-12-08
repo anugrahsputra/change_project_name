@@ -13,6 +13,7 @@ export 'src/utils.dart'
         createBackup,
         restoreBackup,
         updatePackageConfig,
+        isFlutterProject,
         runPubGet,
         runCommand,
         getOldPackageName,

@@ -30,7 +30,7 @@ Three layers under `lib/src/`, re-exported by `lib/change_project_name.dart`.
 
 - `bin/change_project_name.dart` is the CLI entry. It parses args with `package:args`, loads config, and resolves the new name in this order: `--value`, then the `--config` positional, then the config file, then an interactive prompt. It normalizes and validates the name, builds a `ProjectRenamer`, and calls `.rename()`. All prompting and precedence logic lives here.
 - `src/renamer.dart` (`ProjectRenamer`) runs the fixed pipeline: backup, pubspec, imports, Android, iOS, `package_config.json`, custom replacements, git commit. It decides what runs and honors `isDryRun`. File mutations are delegated to `utils.dart`.
-- `src/utils.dart` holds every filesystem and process side effect: file discovery, backups, Android/iOS rewriting, git, `flutter clean` and `pub get`. Pure helpers (`isValidPackageName`, `normalizeName`) live here too.
+- `src/utils.dart` holds every filesystem and process side effect: file discovery, backups, Android/iOS rewriting, git, and the refresh step (`flutter clean` + `flutter pub get` for a Flutter app, `dart pub get` otherwise). Pure helpers (`isValidPackageName`, `normalizeName`) live here too.
 - `src/config.dart` (`ProjectConfig`) parses `rename.json` (`name`, `app_name`, `package_name`, `custom_replacements`, `options.{backup,commit,refresh}`) and writes the `--init` template.
 
 **Precedence.** CLI flags beat config, config beats defaults. In `bin/` that reads `argResults.wasParsed('x') ? argResults['x'] : (config?.x ?? default)`. Keep this pattern for new options. A flag left at its default must not clobber a config value.

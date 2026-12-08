@@ -262,7 +262,7 @@ ArgParser _argParser() {
     ..addFlag(
       'refresh',
       negatable: true,
-      help: 'Run "flutter clean" and "flutter pub get" after renaming',
+      help: 'Run "dart pub get" after renaming, or "flutter clean" and "flutter pub get" for a Flutter app',
       defaultsTo: true,
     )
     ..addFlag(

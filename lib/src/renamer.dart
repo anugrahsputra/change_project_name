@@ -325,7 +325,10 @@ class ProjectRenamer {
       if (configFile.existsSync()) {
         print('✅ Would update: .dart_tool/package_config.json');
         if (shouldRefresh) {
-          print('   → Would also run flutter clean and pub get');
+          final command = isFlutterProject(projectDir)
+              ? 'flutter clean and flutter pub get'
+              : 'dart pub get';
+          print('   → Would also run $command');
         }
       }
     }

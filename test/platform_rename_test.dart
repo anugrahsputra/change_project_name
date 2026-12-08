@@ -55,6 +55,39 @@ void main() {
     });
   });
 
+  group('CPN-012', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('cpn_012_');
+    });
+
+    tearDown(() async {
+      await tempDir.delete(recursive: true);
+    });
+
+    Future<void> pubspec(String text) =>
+        File(p.join(tempDir.path, 'pubspec.yaml')).writeAsString(text);
+
+    test('CPN-012: flutter sdk dependency means a Flutter project', () async {
+      await pubspec('name: app\ndependencies:\n  flutter:\n    sdk: flutter\n');
+      expect(isFlutterProject(tempDir), isTrue);
+    });
+
+    test('CPN-012: pure Dart and dev-only flutter are not Flutter projects', () async {
+      await pubspec('name: app\ndependencies:\n  path: ^1.9.0\n');
+      expect(isFlutterProject(tempDir), isFalse);
+      await pubspec('name: app\ndev_dependencies:\n  flutter:\n    sdk: flutter\n');
+      expect(isFlutterProject(tempDir), isFalse);
+    });
+
+    test('CPN-012: missing or broken pubspec is not a Flutter project', () async {
+      expect(isFlutterProject(tempDir), isFalse);
+      await pubspec('name: [unclosed\n');
+      expect(isFlutterProject(tempDir), isFalse);
+    });
+  });
+
   group('Android renaming', () {
     String kotlinPath(String pkg) =>
         p.join(tempDir.path, 'android/app/src/main/kotlin', p.joinAll(pkg.split('.')));

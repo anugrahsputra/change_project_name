@@ -417,5 +417,33 @@ void main() {
       expect(tracked.stdout.toString(), isNot(contains('.cpn_backup_')));
     });
   });
-}
 
+  group('CPN-012', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('cpn_012_');
+    });
+
+    tearDown(() async {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('CPN-012: dry run names dart pub get for a pure Dart project', () async {
+      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
+      await Directory('${tempDir.path}/.dart_tool').create();
+      await File('${tempDir.path}/.dart_tool/package_config.json').writeAsString(
+          '{"configVersion":2,"packages":[{"name":"app","rootUri":"../"}]}');
+
+      final lines = <String>[];
+      await runZoned(
+        () => ProjectRenamer(projectDir: tempDir, isDryRun: true).rename('app', 'new_app'),
+        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => lines.add(line)),
+      );
+
+      expect(lines, contains('   → Would also run dart pub get'));
+    });
+  });
+}
