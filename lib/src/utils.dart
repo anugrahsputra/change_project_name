@@ -49,8 +49,6 @@ const _backupFiles = [
   'README.md',
   'CHANGELOG.md',
   '.dart_tool/package_config.json',
-  'android/app/build.gradle',
-  'android/app/build.gradle.kts',
   'ios/Runner.xcodeproj/project.pbxproj',
   'ios/Runner/Info.plist',
 ];
@@ -73,6 +71,8 @@ Future<String> createBackup(Directory projectDir) async {
 
   final files = [
     for (final path in _backupFiles) File(p.join(projectDir.path, path)),
+    ..._gradleFiles(projectDir),
+    ..._xcconfigFiles(projectDir),
     ...await findDartFiles(projectDir),
   ];
   for (final file in files) {
@@ -311,6 +311,22 @@ Future<String?> getOldPackageName(Directory projectDir) async {
   return null;
 }
 
+List<File> _filesIn(Directory projectDir, String folder, List<String> extensions) {
+  final dir = Directory(p.join(projectDir.path, folder));
+  if (!dir.existsSync()) return [];
+  return dir
+      .listSync()
+      .whereType<File>()
+      .where((file) => extensions.any(file.path.endsWith))
+      .toList();
+}
+
+List<File> _gradleFiles(Directory projectDir) =>
+    _filesIn(projectDir, 'android/app', ['.gradle', '.gradle.kts']);
+
+List<File> _xcconfigFiles(Directory projectDir) =>
+    _filesIn(projectDir, 'ios/Flutter', ['.xcconfig']);
+
 String _replacePackageId(String content, String oldId, String newId) {
   // A trailing `.` is allowed so `com.old.app.MainActivity` still matches,
   // while `com.old.app2` does not.
@@ -324,19 +340,12 @@ Future<void> updateAndroidPackageName(
   String oldPackageName,
   String newPackageName,
 ) async {
-  // 1. Update build.gradle / build.gradle.kts
-  final gradleFiles = [
-    File('${projectDir.path}/android/app/build.gradle'),
-    File('${projectDir.path}/android/app/build.gradle.kts'),
-  ];
-
-  for (final file in gradleFiles) {
-    if (file.existsSync()) {
-      final content = await file.readAsString();
-      final updated = _replacePackageId(content, oldPackageName, newPackageName);
-      await file.writeAsString(updated);
-      print('✅ Updated: android/app/${p.basename(file.path)}');
-    }
+  // 1. Update every Gradle file in android/app, flavor files included
+  for (final file in _gradleFiles(projectDir)) {
+    final content = await file.readAsString();
+    final updated = _replacePackageId(content, oldPackageName, newPackageName);
+    await file.writeAsString(updated);
+    print('✅ Updated: android/app/${p.basename(file.path)}');
   }
 
   // 2. Update AndroidManifest.xml
@@ -441,16 +450,91 @@ void _deleteEmptyDirectories(Directory dir) {
   }
 }
 
+Map<String, String> renameFlavorNames(Iterable<String> names, String newName) {
+  final words = {for (final name in names) name: name.split(' ')};
+  if (words.isEmpty) return {};
+
+  final shared = words.values.reduce((a, b) {
+    var i = 0;
+    while (i < a.length && i < b.length && a[i] == b[i]) {
+      i++;
+    }
+    return a.sublist(0, i);
+  }).length;
+
+  // With no shared word, a guess could give two flavors the same name.
+  return {
+    for (final MapEntry(:key, :value) in words.entries)
+      key: shared == 0 ? key : [newName, ...value.skip(shared)].join(' '),
+  };
+}
+
+// Group 1 of [pattern] is everything before the name, group 2 is the name.
+// All files are read first, so every flavor is renamed against the same set.
+// Returns whether any file matched.
+Future<bool> _renameFlavorValues(
+  Directory projectDir,
+  List<File> files,
+  RegExp pattern,
+  String appName,
+) async {
+  final contents = {for (final file in files) file: await file.readAsString()};
+  final names = renameFlavorNames([
+    for (final content in contents.values)
+      for (final match in pattern.allMatches(content))
+        if (match[2] case final name?
+            when name.isNotEmpty && !name.startsWith('@') && !name.contains(r'$'))
+          name,
+  ], appName);
+
+  for (final MapEntry(key: file, value: content) in contents.entries) {
+    final updated = content.replaceAllMapped(
+      pattern,
+      (match) => '${match[1] ?? ''}${names[match[2]] ?? match[2] ?? ''}',
+    );
+    if (updated == content) continue;
+    await file.writeAsString(updated);
+    print('✅ Updated: ${p.relative(file.path, from: projectDir.path)}');
+  }
+  return contents.values.any(pattern.hasMatch);
+}
+
 /// Updates the Android app display name in AndroidManifest.xml
 Future<void> updateAndroidAppName(Directory projectDir, String appName) async {
   final manifestFile =
       File('${projectDir.path}/android/app/src/main/AndroidManifest.xml');
+  String? labelReference;
   if (manifestFile.existsSync()) {
     final content = await manifestFile.readAsString();
     final labelRegex = RegExp(r'android:label="([^"]+)"');
-    final updated = content.replaceFirst(labelRegex, 'android:label="$appName"');
-    await manifestFile.writeAsString(updated);
-    print('✅ Updated app name in AndroidManifest.xml');
+    final updated = content.replaceFirstMapped(labelRegex, (match) {
+      final label = match[1] ?? '';
+      if (label.startsWith('@')) {
+        labelReference = label;
+      } else if (!label.contains(r'$')) {
+        return 'android:label="$appName"';
+      }
+      return match[0] ?? '';
+    });
+    if (updated != content) {
+      await manifestFile.writeAsString(updated);
+      print('✅ Updated app name in AndroidManifest.xml');
+    }
+  }
+
+  // The closing quote is a lookahead, so it must match the opening one and stays put.
+  final hasFlavorName = await _renameFlavorValues(
+    projectDir,
+    _gradleFiles(projectDir),
+    RegExp(
+      r'''((?:^|[{;])(?<!//.*)[ \t]*resValue\s*\(?\s*(?:type\s*=\s*)?["']string["']\s*,\s*(?:name\s*=\s*)?["']app_name["']\s*,\s*(?:value\s*=\s*)?["'])'''
+      r'''((?<=")[^"\r\n]*(?=")|(?<=')[^'\r\n]*(?='))''',
+      multiLine: true,
+    ),
+    appName,
+  );
+  if (labelReference != null && !hasFlavorName) {
+    print('⚠️  android:label points to $labelReference, update it in res/values/strings.xml.');
   }
 }
 
@@ -496,23 +580,29 @@ Future<void> updateIOSAppName(Directory projectDir, String appName) async {
   if (infoPlistFile.existsSync()) {
     final content = await infoPlistFile.readAsString();
 
-    // Update CFBundleDisplayName
-    final displayNameRegex =
-        RegExp(r'<key>CFBundleDisplayName</key>\s*<string>[^<]+</string>');
-    var updated = content.replaceFirst(
-      displayNameRegex,
-      '<key>CFBundleDisplayName</key>\n\t<string>$appName</string>',
-    );
+    var updated = content;
+    for (final key in ['CFBundleDisplayName', 'CFBundleName']) {
+      updated = updated.replaceFirstMapped(
+        RegExp('<key>$key</key>\\s*<string>[^<]+</string>'),
+        (match) {
+          final found = match[0] ?? '';
+          return found.contains(r'$')
+              ? found
+              : '<key>$key</key>\n\t<string>$appName</string>';
+        },
+      );
+    }
 
-    // Also update CFBundleName
-    final bundleNameRegex =
-        RegExp(r'<key>CFBundleName</key>\s*<string>[^<]+</string>');
-    updated = updated.replaceFirst(
-      bundleNameRegex,
-      '<key>CFBundleName</key>\n\t<string>$appName</string>',
-    );
-
-    await infoPlistFile.writeAsString(updated);
-    print('✅ Updated: ios/Runner/Info.plist');
+    if (updated != content) {
+      await infoPlistFile.writeAsString(updated);
+      print('✅ Updated: ios/Runner/Info.plist');
+    }
   }
+
+  await _renameFlavorValues(
+    projectDir,
+    _xcconfigFiles(projectDir),
+    RegExp(r'^(BUNDLE_(?:DISPLAY_)?NAME[ \t]*=[ \t]*)([^\r\n]*)', multiLine: true),
+    appName,
+  );
 }

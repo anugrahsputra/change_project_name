@@ -18,6 +18,7 @@ export 'src/utils.dart'
         runCommand,
         getOldPackageName,
         updateAndroidPackageName,
+        renameFlavorNames,
         updateAndroidAppName,
         rewriteBundleIds,
         updateIOSBundleId,

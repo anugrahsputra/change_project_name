@@ -132,6 +132,18 @@ void main() {
       }
     });
 
+    test('CPN-014: backup holds flavor Gradle and xcconfig files', () async {
+      await Directory('${tempDir.path}/android/app').create(recursive: true);
+      await File('${tempDir.path}/android/app/flavorizr.gradle.kts').writeAsString('x');
+      await Directory('${tempDir.path}/ios/Flutter').create(recursive: true);
+      await File('${tempDir.path}/ios/Flutter/latteDebug.xcconfig').writeAsString('x');
+
+      final backupName = await createBackup(tempDir);
+
+      expect(File('${tempDir.path}/$backupName/android/app/flavorizr.gradle.kts').existsSync(), isTrue);
+      expect(File('${tempDir.path}/$backupName/ios/Flutter/latteDebug.xcconfig').existsSync(), isTrue);
+    });
+
     test('CPN-003: Backup creation', () async {
       final renamer = ProjectRenamer(
         projectDir: tempDir,

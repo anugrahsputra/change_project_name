@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:change_project_name/change_project_name.dart';
 import 'package:test/test.dart';
@@ -91,6 +92,18 @@ void main() {
   group('Android renaming', () {
     String kotlinPath(String pkg) =>
         p.join(tempDir.path, 'android/app/src/main/kotlin', p.joinAll(pkg.split('.')));
+
+    test('CPN-014: flavor application ids keep their suffix', () async {
+      final app = Directory(p.join(tempDir.path, 'android/app'))..createSync(recursive: true);
+      final flavors = File(p.join(app.path, 'flavorizr.gradle.kts'));
+      await flavors.writeAsString(
+          'applicationId = "com.old.app.latte"\napplicationId = "com.old.app"\n');
+
+      await updateAndroidPackageName(tempDir, 'com.old.app', 'com.new.app');
+
+      expect(await flavors.readAsString(),
+          'applicationId = "com.new.app.latte"\napplicationId = "com.new.app"\n');
+    });
 
     test('CPN-007: leaves ids that only share a prefix', () async {
       final src = Directory(p.join(tempDir.path, 'android/app/src/main/kotlin/com/old/app'))
@@ -353,6 +366,189 @@ PRODUCT_BUNDLE_IDENTIFIER = "\$(PRODUCT_BUNDLE_IDENTIFIER).ext";
       final content = await infoPlistFile.readAsString();
       expect(content, contains('<key>CFBundleDisplayName</key>\n\t<string>New Name</string>'));
       expect(content, contains('<key>CFBundleName</key>\n\t<string>New Name</string>'));
+    });
+  });
+
+  group('CPN-014', () {
+    test('CPN-014: flavor names keep their suffix', () {
+      expect(renameFlavorNames(['Use Me', 'Use Me Latte', 'Use Me Macchiato'], 'Brew'), {
+        'Use Me': 'Brew',
+        'Use Me Latte': 'Brew Latte',
+        'Use Me Macchiato': 'Brew Macchiato',
+      });
+      expect(renameFlavorNames(['Use Me Dev', 'Use Me Prod'], 'Brew'),
+          {'Use Me Dev': 'Brew Dev', 'Use Me Prod': 'Brew Prod'});
+      expect(renameFlavorNames(['Use Me'], 'Brew'), {'Use Me': 'Brew'});
+    });
+
+    test('CPN-014: names with nothing in common stay', () {
+      expect(renameFlavorNames(['Dev App', 'Prod App'], 'Brew'),
+          {'Dev App': 'Dev App', 'Prod App': 'Prod App'});
+    });
+
+    test('CPN-014: Android flavor app names, manifest reference kept', () async {
+      final app = Directory(p.join(tempDir.path, 'android/app/src/main'))..createSync(recursive: true);
+      final manifest = File(p.join(app.path, 'AndroidManifest.xml'));
+      await manifest.writeAsString('<application android:label="@string/app_name">\n');
+      final flavors = File(p.join(tempDir.path, 'android/app/flavorizr.gradle.kts'));
+      await flavors.writeAsString(
+          'resValue(type = "string", name = "app_name", value = "Use Me Latte")\n'
+          'resValue(type = "string", name = "app_name", value = "Use Me")\n');
+
+      await updateAndroidAppName(tempDir, 'Brew');
+
+      expect(await manifest.readAsString(), '<application android:label="@string/app_name">\n');
+      expect(await flavors.readAsString(),
+          'resValue(type = "string", name = "app_name", value = "Brew Latte")\n'
+          'resValue(type = "string", name = "app_name", value = "Brew")\n');
+    });
+
+    test('CPN-014: iOS flavor xcconfig names, plist references kept', () async {
+      final flutterDir = Directory(p.join(tempDir.path, 'ios/Flutter'))..createSync(recursive: true);
+      final latte = File(p.join(flutterDir.path, 'latteDebug.xcconfig'));
+      await latte.writeAsString('#include "Generated.xcconfig"\nASSET_PREFIX=latte\n'
+          'BUNDLE_NAME=Use Me Latte\nBUNDLE_DISPLAY_NAME=Use Me Latte\n');
+      final espresso = File(p.join(flutterDir.path, 'espressoRelease.xcconfig'));
+      await espresso.writeAsString('BUNDLE_NAME=Use Me\nBUNDLE_DISPLAY_NAME=Use Me\n');
+      final runner = Directory(p.join(tempDir.path, 'ios/Runner'))..createSync(recursive: true);
+      final plist = File(p.join(runner.path, 'Info.plist'));
+      const plistText = '<key>CFBundleDisplayName</key>\n\t<string>\$(BUNDLE_DISPLAY_NAME)</string>\n'
+          '<key>CFBundleName</key>\n\t<string>\$(BUNDLE_NAME)</string>\n';
+      await plist.writeAsString(plistText);
+
+      await updateIOSAppName(tempDir, 'Brew');
+
+      expect(await plist.readAsString(), plistText);
+      expect(await latte.readAsString(), '#include "Generated.xcconfig"\nASSET_PREFIX=latte\n'
+          'BUNDLE_NAME=Brew Latte\nBUNDLE_DISPLAY_NAME=Brew Latte\n');
+      expect(await espresso.readAsString(), 'BUNDLE_NAME=Brew\nBUNDLE_DISPLAY_NAME=Brew\n');
+    });
+
+    test('CPN-014: empty and referenced xcconfig values stay', () async {
+      final flutterDir = Directory(p.join(tempDir.path, 'ios/Flutter'))..createSync(recursive: true);
+      final config = File(p.join(flutterDir.path, 'devDebug.xcconfig'));
+      await config.writeAsString(
+          'BUNDLE_NAME=\nBUNDLE_DISPLAY_NAME=\$(PRODUCT_NAME)\nBUNDLE_NAME=Use Me\n');
+
+      await updateIOSAppName(tempDir, 'Brew');
+
+      expect(await config.readAsString(),
+          'BUNDLE_NAME=\nBUNDLE_DISPLAY_NAME=\$(PRODUCT_NAME)\nBUNDLE_NAME=Brew\n');
+    });
+
+    Future<File> gradle(String name, String content) async {
+      final file = File(p.join(tempDir.path, 'android/app', name));
+      await file.parent.create(recursive: true);
+      return file.writeAsString(content);
+    }
+
+    test('CPN-014: single quoted Groovy resValue', () async {
+      final file = await gradle(
+          'flavorizr.gradle',
+          "    resValue 'string', 'app_name', 'Use Me Dev'\n"
+          "    resValue 'string', 'app_name', 'Use Me Prod'\n");
+
+      await updateAndroidAppName(tempDir, 'Brew');
+
+      expect(
+          await file.readAsString(),
+          "    resValue 'string', 'app_name', 'Brew Dev'\n"
+          "    resValue 'string', 'app_name', 'Brew Prod'\n");
+    });
+
+    test('CPN-014: commented resValue is ignored', () async {
+      final file = await gradle(
+          'build.gradle',
+          '// resValue "string", "app_name", "Template App"\n'
+          '    resValue "string", "app_name", "Use Me"\n'
+          '    resValue "string", "app_name", "Use Me Latte"\n');
+
+      await updateAndroidAppName(tempDir, 'Brew');
+
+      expect(
+          await file.readAsString(),
+          '// resValue "string", "app_name", "Template App"\n'
+          '    resValue "string", "app_name", "Brew"\n'
+          '    resValue "string", "app_name", "Brew Latte"\n');
+    });
+
+    test('CPN-014: resValue after { or ; on one line, comments ignored', () async {
+      final file = await gradle(
+          'build.gradle',
+          '// old { resValue "string", "app_name", "Template App" }\n'
+          'dev { resValue "string", "app_name", "Use Me Dev" }\n'
+          'prod { versionCode 1; resValue "string", "app_name", "Use Me" }\n');
+
+      await updateAndroidAppName(tempDir, 'Brew');
+
+      expect(
+          await file.readAsString(),
+          '// old { resValue "string", "app_name", "Template App" }\n'
+          'dev { resValue "string", "app_name", "Brew Dev" }\n'
+          'prod { versionCode 1; resValue "string", "app_name", "Brew" }\n');
+    });
+
+    test('CPN-014: manifest placeholder label stays', () async {
+      final main = Directory(p.join(tempDir.path, 'android/app/src/main'))..createSync(recursive: true);
+      final manifest = File(p.join(main.path, 'AndroidManifest.xml'));
+      await manifest.writeAsString('<application android:label="\${appName}">\n');
+
+      await updateAndroidAppName(tempDir, 'Brew');
+
+      expect(await manifest.readAsString(), '<application android:label="\${appName}">\n');
+    });
+
+    test('CPN-014: Gradle variables stay', () async {
+      final file = await gradle(
+          'build.gradle',
+          'resValue "string", "app_name", "\$baseName Dev"\n'
+          'resValue "string", "app_name", "Use Me Latte"\n');
+
+      await updateAndroidAppName(tempDir, 'Brew');
+
+      expect(
+          await file.readAsString(),
+          'resValue "string", "app_name", "\$baseName Dev"\n'
+          'resValue "string", "app_name", "Brew"\n');
+    });
+
+    test('CPN-014: braced xcconfig and plist variables stay', () async {
+      final flutterDir = Directory(p.join(tempDir.path, 'ios/Flutter'))..createSync(recursive: true);
+      final config = File(p.join(flutterDir.path, 'latteDebug.xcconfig'));
+      await config.writeAsString(
+          'BUNDLE_NAME=\${PRODUCT_NAME}\nBUNDLE_DISPLAY_NAME=Use Me Latte\n');
+      final runner = Directory(p.join(tempDir.path, 'ios/Runner'))..createSync(recursive: true);
+      final plist = File(p.join(runner.path, 'Info.plist'));
+      const plistText = '<key>CFBundleName</key>\n\t<string>\${PRODUCT_NAME}</string>\n';
+      await plist.writeAsString(plistText);
+
+      await updateIOSAppName(tempDir, 'Brew');
+
+      expect(await plist.readAsString(), plistText);
+      expect(await config.readAsString(),
+          'BUNDLE_NAME=\${PRODUCT_NAME}\nBUNDLE_DISPLAY_NAME=Brew\n');
+    });
+
+    Future<List<String>> printedByAndroidRename() async {
+      final lines = <String>[];
+      await runZoned(
+        () => updateAndroidAppName(tempDir, 'Brew'),
+        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => lines.add(line)),
+      );
+      return lines;
+    }
+
+    test('CPN-014: warns when the label reference has no flavor resValue', () async {
+      final main = Directory(p.join(tempDir.path, 'android/app/src/main'))..createSync(recursive: true);
+      await File(p.join(main.path, 'AndroidManifest.xml'))
+          .writeAsString('<application android:label="@string/app_name">\n');
+      const warning = '⚠️  android:label points to @string/app_name, '
+          'update it in res/values/strings.xml.';
+
+      expect(await printedByAndroidRename(), contains(warning));
+
+      await gradle('build.gradle', 'resValue "string", "app_name", "Use Me"\n');
+      expect(await printedByAndroidRename(), isNot(contains(warning)));
     });
   });
 
