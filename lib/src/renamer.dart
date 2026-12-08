@@ -223,11 +223,18 @@ class ProjectRenamer {
     }
 
     final targetBundleId = newPackageName ?? defaultAppId(newName);
-    print(
-      '   Bundle ID: $targetBundleId${isDryRun ? ' (would change)' : ''}',
-    );
-    if (!isDryRun) {
-      await updateIOSBundleId(projectDir, targetBundleId);
+    final pbxprojFile =
+        File('${projectDir.path}/ios/Runner.xcodeproj/project.pbxproj');
+    if (pbxprojFile.existsSync()) {
+      final content = await pbxprojFile.readAsString();
+      if (rewriteBundleIds(content, targetBundleId) != content) {
+        print(
+          '   Bundle ID: $targetBundleId${isDryRun ? ' (would change)' : ''}',
+        );
+        if (!isDryRun) {
+          await updateIOSBundleId(projectDir, targetBundleId);
+        }
+      }
     }
 
     if (newAppName != null) {

@@ -17,5 +17,6 @@ export 'src/utils.dart'
         getOldPackageName,
         updateAndroidPackageName,
         updateAndroidAppName,
+        rewriteBundleIds,
         updateIOSBundleId,
         updateIOSAppName;

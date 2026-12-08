@@ -427,21 +427,37 @@ Future<void> updateAndroidAppName(Directory projectDir, String appName) async {
   }
 }
 
+String rewriteBundleIds(String pbxproj, String newBase) {
+  final pattern = RegExp(r'PRODUCT_BUNDLE_IDENTIFIER\s*=\s*("?)([^";]+)\1;');
+  final ids = {
+    for (final match in pattern.allMatches(pbxproj))
+      if (match[2] case final id? when !id.contains(r'$')) id,
+  };
+  // Flavor, extension and test ids extend their app's id, so an id that
+  // extends no other one is a base.
+  final bases = ids.where((id) => !ids.any((b) => id.startsWith('$b.')));
+
+  return pbxproj.replaceAllMapped(pattern, (match) {
+    final unchanged = match[0] ?? '';
+    final id = match[2] ?? '';
+    if (!ids.contains(id)) return unchanged;
+    final base = bases.firstWhere((b) => id == b || id.startsWith('$b.'));
+    // A test target left on an old id is its own base and must stay distinct.
+    final suffix = base.endsWith('.RunnerTests') ? '.RunnerTests' : '';
+    final updated = '$newBase$suffix${id.substring(base.length)}';
+    if (updated == id) return unchanged;
+    return 'PRODUCT_BUNDLE_IDENTIFIER = ${match[1]}$updated${match[1]};';
+  });
+}
+
 /// Updates the iOS bundle identifier in project.pbxproj
 Future<void> updateIOSBundleId(Directory projectDir, String bundleId) async {
   final pbxprojFile =
       File('${projectDir.path}/ios/Runner.xcodeproj/project.pbxproj');
   if (pbxprojFile.existsSync()) {
     final content = await pbxprojFile.readAsString();
-    // A stock Flutter project sets the test target to `<bundleId>.RunnerTests`.
-    // Preserve that suffix; rewrite everything else flat to the new id.
-    final updated = content.replaceAllMapped(
-      RegExp(r'PRODUCT_BUNDLE_IDENTIFIER\s*=\s*[^;]+;'),
-      (m) {
-        final suffix = m[0]!.contains('.RunnerTests') ? '.RunnerTests' : '';
-        return 'PRODUCT_BUNDLE_IDENTIFIER = $bundleId$suffix;';
-      },
-    );
+    final updated = rewriteBundleIds(content, bundleId);
+    if (updated == content) return;
     await pbxprojFile.writeAsString(updated);
     print('✅ Updated: ios/Runner.xcodeproj/project.pbxproj');
   }

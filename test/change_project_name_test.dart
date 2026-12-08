@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:change_project_name/change_project_name.dart';
@@ -266,6 +267,36 @@ void main() {
         await File('${tempDir.path}/pubspec.yaml').readAsString(),
         '# old name: app\nname: my_app\ndependencies:\n  app_utils: ^1.0.0\n',
       );
+    });
+  });
+
+  group('CPN-008', () {
+    late Directory tempDir;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('cpn_008_');
+    });
+
+    tearDown(() async {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('CPN-008: dry run says nothing about an unchanged bundle id', () async {
+      await File('${tempDir.path}/pubspec.yaml').writeAsString('name: app\n');
+      await Directory('${tempDir.path}/ios/Runner.xcodeproj').create(recursive: true);
+      await File('${tempDir.path}/ios/Runner.xcodeproj/project.pbxproj')
+          .writeAsString('PRODUCT_BUNDLE_IDENTIFIER = com.x.app;\n');
+
+      final lines = <String>[];
+      await runZoned(
+        () => ProjectRenamer(projectDir: tempDir, isDryRun: true, shouldRefresh: false)
+            .rename('app', 'app', newPackageName: 'com.x.app'),
+        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => lines.add(line)),
+      );
+
+      expect(lines.where((l) => l.contains('Bundle ID')), isEmpty);
     });
   });
 }

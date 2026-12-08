@@ -226,6 +226,42 @@ PRODUCT_BUNDLE_IDENTIFIER = com.old.bundle.RunnerTests;
       expect(content, contains('PRODUCT_BUNDLE_IDENTIFIER = com.new.bundle.RunnerTests;'));
     });
 
+    test('CPN-008: keeps suffixes and rewrites every base', () {
+      const input = '''
+PRODUCT_BUNDLE_IDENTIFIER = com.x.my_app;
+PRODUCT_BUNDLE_IDENTIFIER = com.x.my_app.dev;
+PRODUCT_BUNDLE_IDENTIFIER = "com.x.my_app.widget";
+PRODUCT_BUNDLE_IDENTIFIER = com.x.myApp;
+PRODUCT_BUNDLE_IDENTIFIER = com.x.myApp.RunnerTests;
+PRODUCT_BUNDLE_IDENTIFIER = "\$(PRODUCT_BUNDLE_IDENTIFIER).ext";
+''';
+      expect(rewriteBundleIds(input, 'com.y.new'), '''
+PRODUCT_BUNDLE_IDENTIFIER = com.y.new;
+PRODUCT_BUNDLE_IDENTIFIER = com.y.new.dev;
+PRODUCT_BUNDLE_IDENTIFIER = "com.y.new.widget";
+PRODUCT_BUNDLE_IDENTIFIER = com.y.new;
+PRODUCT_BUNDLE_IDENTIFIER = com.y.new.RunnerTests;
+PRODUCT_BUNDLE_IDENTIFIER = "\$(PRODUCT_BUNDLE_IDENTIFIER).ext";
+''');
+    });
+
+    test('CPN-008: orphan test id keeps .RunnerTests', () {
+      expect(
+        rewriteBundleIds(
+          'PRODUCT_BUNDLE_IDENTIFIER = com.x.app;\n'
+          'PRODUCT_BUNDLE_IDENTIFIER = com.x.RunnerTests;\n',
+          'com.y.new',
+        ),
+        'PRODUCT_BUNDLE_IDENTIFIER = com.y.new;\n'
+        'PRODUCT_BUNDLE_IDENTIFIER = com.y.new.RunnerTests;\n',
+      );
+    });
+
+    test('CPN-008: unchanged id returns the same text', () {
+      const input = 'PRODUCT_BUNDLE_IDENTIFIER = com.x.app;\nPRODUCT_BUNDLE_IDENTIFIER = com.x.app.dev;\n';
+      expect(rewriteBundleIds(input, 'com.x.app'), input);
+    });
+
     test('updateIOSAppName', () async {
       final runnerDir = Directory(p.join(tempDir.path, 'ios/Runner'))..createSync(recursive: true);
       final infoPlistFile = File(p.join(runnerDir.path, 'Info.plist'));
