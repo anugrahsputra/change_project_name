@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 // Package version. Kept in sync with pubspec.yaml (asserted by CPN-VERSION test).
-const packageVersion = '2.1.0';
+const packageVersion = '2.2.0';
 
 // Underscores are stripped, iOS bundle identifiers may not contain them.
 String defaultAppId(String name) => 'com.example.${name.replaceAll('_', '')}';

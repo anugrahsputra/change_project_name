@@ -1,0 +1,13 @@
+# .pubignore replaces .gitignore for pub, so repeat its entries.
+.dart_tool/
+.cpn_backup*
+firebase-debug.log
+.handoff/
+
+# Repo tooling, not part of the package.
+AGENTS.md
+CLAUDE.md
+WORKSPACE.md
+backlog/
+docs/
+cliff.toml

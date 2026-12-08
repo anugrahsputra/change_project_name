@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-09
+
+### Fixed
+
+- Rename only the exact package in imports and the pubspec name
+- Rename whole Android package ids and move nested packages safely
+- Keep iOS bundle id suffixes for flavors, extensions and tests
+- Keep backups and unrelated work out of --commit
+- Back up and restore every file the rename writes
+- Match excluded folders by name and handle Windows paths
+- Run dart pub get for pure Dart projects on refresh
+- Rename ids and app names in flavor configs
+
+### Changed
+
+- Format, drop doc comments, bump yaml and lints
+
 ## [2.1.0] - 2026-07-08
 
 ### Added
